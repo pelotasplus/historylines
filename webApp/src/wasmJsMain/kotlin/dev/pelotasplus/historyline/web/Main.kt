@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import dev.pelotasplus.historyline.ui.App
+import dev.pelotasplus.historyline.ui.Keyboard
 import dev.pelotasplus.historyline.ui.Start
 import kotlinx.browser.document
 import kotlinx.browser.window
@@ -21,10 +22,15 @@ private fun show(start: Start) {
     val screen = document.createElement("div") as HTMLElement
     screen.style.width = "100%"
     screen.style.height = "100%"
+    // The right button is the game's.
+    screen.addEventListener("contextmenu", { it.preventDefault() })
     document.body!!.appendChild(screen)
     var isShown by mutableStateOf(true)
-    ComposeViewport(screen) { if (isShown) App(start) }
+    var keyboard by mutableStateOf(Keyboard(isHere = false))
+    ComposeViewport(screen) { if (isShown) App(start, keyboard) }
     withCanvas(screen) { canvas ->
+        // Compose for the web says that its window always has the focus.
+        followKeyboard(canvas) { keyboard = if (it) keyboard.gained() else keyboard.lost() }
         canvas.focus()
         // Browsers take the graphics away from tabs in the background, and Compose would stay blank for good.
         canvas.addEventListener("webglcontextlost", {
@@ -35,6 +41,12 @@ private fun show(start: Start) {
             }
         })
     }
+}
+
+internal fun followKeyboard(element: Element, onChange: (Boolean) -> Unit) {
+    element.addEventListener("focus", { onChange(true) })
+    element.addEventListener("blur", { onChange(false) })
+    document.addEventListener("visibilitychange", { onChange(!isHidden() && hasFocus(element)) })
 }
 
 private fun whenVisible(action: () -> Unit) {
@@ -50,6 +62,8 @@ private fun whenVisible(action: () -> Unit) {
 }
 
 private fun isHidden(): Boolean = js("document.hidden")
+
+private fun hasFocus(element: Element): Boolean = js("document.hasFocus() && element.matches(':focus')")
 
 /** Compose creates its canvas a little later, in a shadow root. */
 private fun withCanvas(screen: Element, action: (HTMLElement) -> Unit) {
