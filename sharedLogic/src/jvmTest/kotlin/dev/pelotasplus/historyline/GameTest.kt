@@ -1,7 +1,9 @@
 package dev.pelotasplus.historyline
 
+import dev.pelotasplus.historyline.computer.Chance
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.battle
 import dev.pelotasplus.historyline.flow.game
 import dev.pelotasplus.historyline.render.Framebuffer
 import dev.pelotasplus.historyline.render.MenuPainter
@@ -41,9 +43,48 @@ class GameTest {
 
     private fun showsPage(page: Int, line: Int, choices: List<Int>) = shows { page(it, page, line, choices, levels[0].code) }
 
-    private fun showsStart(vararg texts: String) = shows { frame ->
-        ground(frame, MenuPainter.Ground.MENU)
-        for ((text, y) in texts.zip(listOf(6, 0x37, 0x50, 0x69, 0x82))) writeInTheMiddle(frame, y, text.encodeToByteArray())
+    private fun quit(machine: Machine) {
+        for (input in listOf(Input.KeyDown(ESCAPE), Input.KeyUp(ESCAPE), Input.KeyDown(0x2C, 'y'), Input.KeyUp(0x2C))) {
+            machine.step(listOf(input))
+            repeat(12) { machine.step(emptyList()) }
+        }
+        repeat(200) { machine.step(emptyList()) }
+    }
+
+    /** Nothing of a battle is left in the next one. */
+    @Test
+    fun twice() {
+        val second = settings(48, listOf(false, false))
+        fun Machine.play() = List(400) { n ->
+            step(when (n) { 100 -> listOf(Input.KeyDown(DOWN)); 200 -> listOf(Input.KeyUp(DOWN), Input.KeyDown(SPACE)); else -> emptyList() })
+            shown.pixels.contentHashCode() to colours.contentHashCode()
+        }
+        val once = Machine(Original.files) { battle(Original.files, second, Chance(1, 281)) }.play()
+        val twice = Machine(Original.files) {
+            battle(Original.files, settings(1, listOf(false, true)), Chance(5, 7))
+            battle(Original.files, second, Chance(1, 281))
+        }
+        repeat(500) { twice.step(if (it == 300) listOf(Input.KeyDown(DOWN)) else if (it == 400) listOf(Input.KeyUp(DOWN)) else emptyList()) }
+        val flips = twice.flips
+        assertTrue(flips > 50)
+        for (input in listOf(Input.KeyDown(ESCAPE), Input.KeyUp(ESCAPE), Input.KeyDown(0x2C, 'y'), Input.KeyUp(0x2C))) twice.step(listOf(input)).also { repeat(12) { twice.step(emptyList()) } }
+        while (twice.brightness > 0) twice.step(emptyList())
+        val pages = twice.play().map { it.first }.distinct()
+        assertEquals(once.map { it.first }.distinct(), pages.takeLast(once.map { it.first }.distinct().size))
+    }
+
+    /** 4 ticks a frame. */
+    @Test
+    fun machineTime() {
+        val battle = Machine(Original.files) { battle(Original.files, settings(0, listOf(false, false)), Chance(1, 281)) }
+        repeat(200) { battle.step(emptyList()) }
+        val flips = battle.flips
+        var steps = 0
+        while (battle.flips < flips + 100) {
+            battle.step(emptyList())
+            steps++
+        }
+        assertTrue(steps in 380..400, "$steps")
     }
 
     @Test
@@ -55,13 +96,13 @@ class GameTest {
         showsPage(2, 4, changed)
         press(ESCAPE, SPACE)
         press(SPACE, wait = 300)
-        showsStart("[PULSE]", "[MENSCH]", "[MENSCH]", "[ZUGLIMIT 4]", "[NOCH NICHT SPIELBAR]")
+        val battle = Machine(Original.files) { battle(Original.files, settings(0, listOf(false, false)), Chance(1, 281)) }
+        repeat(300) { battle.step(emptyList()) }
+        assertContentEquals(battle.page.pixels, machine.page.pixels)
         assertEquals(0xFC, machine.brightness)
         step(Input.Pointer(100, 60))
-        val withPointer = Framebuffer().also { machine.page.pixels.copyInto(it.pixels) }
-        withPointer.draw(painter.pointer, 100, 60)
-        assertContentEquals(withPointer.pixels, machine.shown.pixels)
-        press(SPACE, wait = 200)
+        assertContentEquals(machine.page.pixels, machine.shown.pixels)
+        quit(machine)
         val kept = atStart.toMutableList().also { it[0x0A] = 1 }
         showsPage(1, 0, kept)
         assertEquals(0xFC, machine.brightness)

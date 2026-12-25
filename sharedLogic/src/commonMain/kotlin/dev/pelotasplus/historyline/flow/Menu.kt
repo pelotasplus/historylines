@@ -67,8 +67,6 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
     private val code: String get() = painter.levels[level].code
     private val lines: List<Int> get() = data.pages[number].items
 
-    fun chosenText(item: Int): ByteArray = data.items[item].choices[choices[item]]
-
     /** Ends dark, without music, on a black page. */
     suspend fun Scene.choose(): Chosen {
         presses = List(2) { PlayerPresses() }

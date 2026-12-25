@@ -14,7 +14,7 @@ import dev.pelotasplus.historyline.flow.Input
 private val WITH_CTRL_OR_ALT = setOf(Key.C, Key.D, Key.F, Key.V, Key.X)
 private val NOT_OF_THE_GAME = setOf(
     Key.CtrlLeft, Key.CtrlRight, Key.AltLeft, Key.AltRight, Key.MetaLeft, Key.MetaRight, Key.ShiftLeft, Key.ShiftRight,
-    Key.CapsLock, Key.Tab, Key.F5, Key.F10, Key.F11, Key.F12,
+    Key.CapsLock, Key.Tab, Key.F10, Key.F11, Key.F12,
 )
 
 /** All others are left to the browser, even if the game gets them too: reload, address, zoom and so on. */

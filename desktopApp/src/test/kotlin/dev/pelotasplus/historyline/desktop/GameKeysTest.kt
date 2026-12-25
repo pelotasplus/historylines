@@ -55,8 +55,8 @@ class GameKeysTest {
         assertFalse(down(Key.F12).isKeptFromBrowser())
         assertFalse(down(Key.L, 'l', meta = true).isKeptFromBrowser())
         assertFalse(down(Key.CtrlLeft, ctrl = true).isKeptFromBrowser())
-        assertFalse(down(Key.F5).isKeptFromBrowser())
-        assertTrue(down(Key.F1).isKeptFromBrowser())
+        for (key in listOf(Key.F1, Key.F5, Key.F9)) assertTrue(down(key).isKeptFromBrowser())
+        assertFalse(down(Key.F5, ctrl = true).isKeptFromBrowser())
         assertTrue(down(Key.D, ctrl = true).isKeptFromBrowser())
         assertTrue(down(Key.DirectionUp).isKeptFromBrowser())
     }

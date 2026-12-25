@@ -1,21 +1,23 @@
 package dev.pelotasplus.historyline.flow
 
+import dev.pelotasplus.historyline.computer.Chance
+import dev.pelotasplus.historyline.computer.Role
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.render.MenuPainter
 
-private const val PLAYER_1 = 0x07
-private const val PLAYER_2 = 0x08
-private const val MOVE_LIMIT = 0x0A
-
-/** The whole program. [saved] gives a file that the game has written, such as "00.hi" or "07.dat". */
-fun game(files: GameFiles, saved: (String) -> ByteArray? = { null }): Machine {
+/**
+ * The whole program. [saved] gives a file that the game has written, such as "00.hi" or "07.dat"; [clock] the counter of the
+ * BIOS, 18.2 a second since midnight: a computer builds by chance.
+ */
+fun game(files: GameFiles, clock: () -> Int = { 0 }, saved: (String) -> ByteArray? = { null }): Machine {
     val painter = MenuPainter(files)
     val menu = Menu(painter, saved)
     return Machine(files) {
         titles(files)
+        var roles: List<Role>? = null
         while (true) {
-            when (with(menu) { choose() }) {
-                is Chosen.Battle -> notYet(painter, listOf(PLAYER_1, PLAYER_2, MOVE_LIMIT).map(menu::chosenText))
+            when (val chosen = with(menu) { choose() }) {
+                is Chosen.Battle -> roles = battle(files, chosen.settings, Chance.fromClock(clock()), roles).roles
                 is Chosen.Saved -> notYet(painter, listOf("[SPIELSTAND]".encodeToByteArray()))
                 Chosen.ToDos -> break
             }
@@ -23,7 +25,28 @@ fun game(files: GameFiles, saved: (String) -> ByteArray? = { null }): Machine {
     }
 }
 
-/** In place of the battle, until there is one. */
+/** From the first page until the battle is won, lost or given up. */
+internal suspend fun Scene.battle(files: GameFiles, settings: BattleSettings, chance: Chance, lastRoles: List<Role>? = null): Battle {
+    val battle = Battle(files, settings, chance, lastRoles)
+    val loop = BattleLoop(this, files, battle, controls)
+    isPointerShown = false
+    controls.clear()
+    with(loop) {
+        begin()
+        this@battle.palette = loop.palette
+        flip()
+        fadeIn()
+        play(battle.music)
+        play()
+        if (hasMusic) stopMusic()
+        this@battle.palette = loop.palette
+    }
+    fadeOut()
+    controls.mouse(null, 0)
+    return battle
+}
+
+/** In place of a saved game, until there is one. */
 private suspend fun Scene.notYet(painter: MenuPainter, texts: List<ByteArray>) {
     painter.ground(page, MenuPainter.Ground.MENU)
     painter.writeInTheMiddle(page, 6, "[PULSE]".encodeToByteArray())

@@ -7,6 +7,12 @@ import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
 import dev.pelotasplus.historyline.flow.Machine
 import dev.pelotasplus.historyline.flow.game
+import kotlin.time.Clock
+
+private const val DAY = 86_400_000L
+
+/** 18.2 a second since midnight. */
+private fun biosClock(): Int = (Clock.System.now().toEpochMilliseconds() % DAY * 182 / 10_000).toInt()
 
 /** The way from the start page to the game. */
 class Start(private val source: GameSource, private val onLeave: () -> Unit = {}) {
@@ -48,7 +54,7 @@ class Start(private val source: GameSource, private val onLeave: () -> Unit = {}
     }
 
     private fun playing(files: GameFiles): Page = try {
-        Page.Playing(files, game(files))
+        Page.Playing(files, game(files, ::biosClock))
     } catch (e: ImportException) {
         Page.Ask(e.message)
     }
