@@ -1,0 +1,21 @@
+package dev.pelotasplus.historyline.flow
+
+internal interface BattleInput {
+    /** Read and cleared by the battle. */
+    fun pad(player: Int): Controls.Record
+
+    /** The scan code of the last key, 0 for none. */
+    fun takeKey(): Int
+
+    /** To the question whether to end the battle; null as long as there is none. */
+    fun answer(): Boolean?
+
+    /** Whether fire or a key was pressed; it stays so until somebody takes it. */
+    val isPressed: Boolean
+    fun takePress(): Boolean
+    fun forgetFire()
+
+    /** Whether the keyboard was lost since the last call: what was held then has not been let go by the player. */
+    fun takeLoss(): Boolean
+    fun mouse(player: Int?, speed: Int)
+}

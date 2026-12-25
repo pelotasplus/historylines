@@ -1,9 +1,10 @@
 package dev.pelotasplus.historyline.flow
 
 import dev.pelotasplus.historyline.data.Bytes
+import kotlin.math.abs
 
 /** Keyboard and mouse as the original sees them, see INPUT in historyline.chani. */
-internal class Controls(keyTables: Bytes) {
+internal class Controls(keyTables: Bytes) : BattleInput {
     /** Collected until somebody clears it. */
     class Record {
         var left = false
@@ -11,9 +12,53 @@ internal class Controls(keyTables: Bytes) {
         var up = false
         var down = false
         var fire = false
+
+        /** Fire was pressed again soon after a short press. */
+        var second = false
+
+        /** Set at every look without fire. */
+        var isFireUp = false
+
+        private var looksDown = 0
+        private var looksUp = 0
+        private var hasFirst = false
+        private var hasFirstEnded = false
+
+        fun clearPad() {
+            left = false
+            right = false
+            up = false
+            down = false
+            fire = false
+        }
+
+        /** Counts as down only if it already was at the look before. */
+        internal fun look(isDown: Boolean, wasDown: Boolean) {
+            if (isDown) {
+                fire = true
+                if (looksDown < LONG_PRESS && !hasFirst) {
+                    hasFirst = true
+                    hasFirstEnded = false
+                }
+                if (looksDown >= LONG_PRESS || hasFirstEnded) {
+                    second = second || looksDown < LONG_PRESS
+                    hasFirst = false
+                    hasFirstEnded = false
+                }
+            } else {
+                isFireUp = true
+                if (looksDown > 0) hasFirstEnded = true else hasFirst = false
+            }
+            if (isDown && wasDown) looksDown++
+            else if (++looksUp > PAUSE) {
+                looksDown = 0
+                looksUp = 0
+            }
+        }
     }
 
-    class Key(val scan: Int, val letter: Char?)
+    /** [letter] is what the game gets while a code is typed, [typed] what the key says anyway. */
+    class Key(val scan: Int, val letter: Char?, val typed: Char?)
 
     private class Meaning(val scan: Int, val left: Boolean, val right: Boolean, val up: Boolean, val down: Boolean, val fire: Boolean)
 
@@ -42,6 +87,15 @@ internal class Controls(keyTables: Bytes) {
     private val left = Button()
     private val right = Button()
     private var ticks = 0
+    private val wasFire = BooleanArray(2)
+    private var leftForPad = false
+    private var mousePlayer: Int? = null
+    private var mouseSpeed = 0
+    /** Where the mouse is, once it is known. */
+    private var pointer: Pair<Int, Int>? = null
+    private var centre = 0 to 0
+    private var isPushingTheEdge = false
+    private var isLost = false
 
     /** The BIOS has the keyboard: the game gets letters, but does not see keys go up and down. */
     var isTyping = false
@@ -60,7 +114,33 @@ internal class Controls(keyTables: Bytes) {
         rightButton = false
     }
 
+    override fun pad(player: Int) = players[player]
+    override fun takeKey(): Int = key?.scan.also { key = null } ?: 0
+
+    override fun answer(): Boolean? = when {
+        key?.typed?.lowercaseChar() == 'y' -> true
+        players.any { it.fire } || key?.scan == SPACE -> false
+        else -> null
+    }
+
+    override val isPressed get() = key != null || players.any { it.fire }
+    override fun takePress(): Boolean = isPressed.also { if (it) clear() }
+
+    override fun forgetFire() = players.forEach { it.fire = false }
+    override fun takeLoss() = isLost.also { isLost = false }
+
+    /** In a battle the mouse is a pad: each way of [speed] is one step, the left button fires. */
+    override fun mouse(player: Int?, speed: Int) {
+        mousePlayer = player
+        mouseSpeed = speed
+        centre = pointer ?: centre
+        isPushingTheEdge = false
+    }
+
     fun put(x: Int, y: Int) {
+        if (pointer == null) centre = x to y
+        pointer = x to y
+        isPushingTheEdge = true
         this.x = x.coerceIn(LEFT, RIGHT)
         this.y = y.coerceIn(TOP, BOTTOM)
     }
@@ -94,10 +174,12 @@ internal class Controls(keyTables: Bytes) {
 
     private fun letGo() {
         clear()
+        isLost = true
         down.clear()
         wentDown.clear()
         pending.clear()
         held = null
+        pointer = null
         for (button in listOf(left, right)) {
             button.isDown = false
             button.wentDown = false
@@ -106,34 +188,65 @@ internal class Controls(keyTables: Bytes) {
 
     fun tick() {
         if (pending.isEmpty()) repeatHeld()
-        else if (!isTyping || key == null) key = pending.removeFirst().let { Key(it.scan, if (isTyping) it.letter else null) }
+        else if (!isTyping || key == null) key = pending.removeFirst().let(::keyOf)
         leftButton = leftButton || left.isDown || left.wentDown
         rightButton = rightButton || right.isDown || right.wentDown
+        leftForPad = leftForPad || left.wentDown
         left.wentDown = false
         right.wentDown = false
         if (++ticks % TICKS_A_LOOK == 0) look()
     }
 
+    private fun keyOf(input: Input.KeyDown) = Key(input.scan, if (isTyping) input.letter else null, input.letter)
+
     private fun repeatHeld() {
         val held = held ?: return
         if (--untilRepeat > 0) return
         untilRepeat = NEXT_REPEAT
-        key = Key(held.scan, if (isTyping) held.letter else null)
+        key = keyOf(held)
         press(held.scan)
     }
 
     private fun look() {
-        for ((record, meanings) in players.zip(meanings)) {
+        for ((player, record) in players.withIndex()) {
+            val meanings = meanings[player]
             val now = meanings.filter { it.scan in down || it.scan in wentDown }
+            val isMouse = player == mousePlayer
             if (now.any { it.left || it.right || it.up || it.down }) {
+                if (isMouse) isPushingTheEdge = false
                 record.left = now.any { it.left }
                 record.right = now.any { it.right }
                 record.up = now.any { it.up }
                 record.down = now.any { it.down }
             }
-            if (now.any { it.fire }) record.fire = true
+            if (isMouse) record.follow()
+            val isFire = now.any { it.fire } || isMouse && (left.isDown || leftForPad)
+            record.look(isFire, wasFire[player])
+            wasFire[player] = isFire
         }
+        leftForPad = false
         wentDown.clear()
+    }
+
+    private fun Record.follow() {
+        val (x, y) = pointer ?: return
+        val across = x - centre.first
+        val along = y - centre.second
+        when {
+            abs(across) >= mouseSpeed -> step(across, 0)
+            abs(along) >= mouseSpeed -> step(0, along)
+            // The original reads a mouse without a screen, a window has edges.
+            isPushingTheEdge -> step((if (x <= 0) -1 else 0) + (if (x >= LAST_X) 1 else 0), (if (y <= 0) -1 else 0) + (if (y >= LAST_Y) 1 else 0), false)
+        }
+    }
+
+    private fun Record.step(across: Int, along: Int, isWay: Boolean = true) {
+        if (across == 0 && along == 0) return
+        left = across < 0
+        right = across > 0
+        up = along < 0
+        down = along > 0
+        if (isWay) centre = pointer!!
     }
 
     companion object {
@@ -141,6 +254,11 @@ internal class Controls(keyTables: Bytes) {
         const val TABLE_SIZE = 0x63
         private const val KEY_SIZE = 7
         private const val TICKS_A_LOOK = 4
+        private const val SPACE = 0x39
+        private const val LONG_PRESS = 25
+        private const val PAUSE = 10
+        private const val LAST_X = 319
+        private const val LAST_Y = 199
         private const val FIRST_REPEAT = 36
         private const val NEXT_REPEAT = 7
         private const val LEFT = 8

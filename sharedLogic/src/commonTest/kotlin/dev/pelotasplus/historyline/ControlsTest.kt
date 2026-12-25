@@ -171,4 +171,100 @@ class ControlsTest {
         controls.tick()
         assertTrue(controls.leftButton)
     }
+
+    private fun looks(count: Int) = ticks(4 * count)
+
+    @Test
+    fun fireIsUpAtEveryLookWithout() {
+        val record = controls.players[0]
+        give(space)
+        looks(2)
+        assertFalse(record.isFireUp)
+        give(spaceUp)
+        looks(1)
+        assertTrue(record.isFireUp)
+        record.isFireUp = false
+        looks(1)
+        assertTrue(record.isFireUp)
+    }
+
+    private fun isSecond(first: Int, gap: Int, second: Int): Boolean {
+        val controls = Controls(keyTables)
+        fun looks(count: Int) = repeat(4 * count) { controls.tick() }
+        for ((down, up) in listOf(first to gap, second to 0)) {
+            controls.give(space)
+            looks(down)
+            controls.give(spaceUp)
+            looks(up)
+        }
+        return controls.players[0].second
+    }
+
+    @Test
+    fun aSecondPressSoonAfterTheFirst() {
+        assertTrue(isSecond(2, 1, 1))
+        assertTrue(isSecond(2, 9, 1))
+        assertFalse(isSecond(2, 12, 1))
+        assertFalse(isSecond(1, 2, 1))
+        assertFalse(isSecond(27, 2, 1))
+    }
+
+    private fun moved(vararg to: Pair<Int, Int>, player: Int = 0, speed: Int = 10): List<Int> {
+        val controls = Controls(keyTables)
+        controls.put(100, 100)
+        controls.mouse(player, speed)
+        return to.map { (x, y) ->
+            controls.give(Input.Pointer(x, y))
+            repeat(4) { controls.tick() }
+            controls.players[player].run {
+                val seen = (if (left) 4 else 0) + (if (right) 8 else 0) + (if (up) 1 else 0) + (if (down) 2 else 0)
+                left = false; right = false; up = false; down = false
+                seen
+            }
+        }
+    }
+
+    @Test
+    fun theWayOfTheMouseAddsUpToTheSpeed() {
+        assertEquals(listOf(8, 0), moved(111 to 100, 111 to 100))
+        assertEquals(listOf(0, 8), moved(109 to 100, 112 to 100))
+        assertEquals(listOf(4, 1, 2), moved(90 to 100, 90 to 90, 90 to 100, player = 1))
+        assertEquals(listOf(0), moved(149 to 100, speed = 50))
+    }
+
+    @Test
+    fun aPointerAtTheEdgeGoesOn() = assertEquals(listOf(4, 4, 4, 8, 1), moved(0 to 100, 0 to 100, 0 to 100, 20 to 0, 20 to 0))
+
+    @Test
+    fun aPointerThatRestsAtTheEdgeLeavesTheCursorToTheKeys() {
+        val pad = controls.players[0]
+        fun seen(): List<Boolean> {
+            pad.clearPad()
+            looks(2)
+            return listOf(pad.left, pad.up)
+        }
+        give(Input.Pointer(0, 100))
+        controls.mouse(0, 10)
+        assertEquals(listOf(false, false), seen(), "It was there before the battle")
+        give(Input.Pointer(0, 101))
+        assertEquals(listOf(true, false), seen())
+        give(Input.KeyDown(UP))
+        assertEquals(listOf(false, true), seen())
+        give(Input.KeyUp(UP))
+        assertEquals(listOf(false, false), seen())
+    }
+
+    @Test
+    fun inABattleTheLeftButtonFires() {
+        controls.mouse(1, 10)
+        give(Input.Button(isRight = false, isDown = true), Input.Button(isRight = false, isDown = false))
+        looks(1)
+        assertEquals(listOf(false, true), controls.players.map { it.fire })
+        controls.mouse(null, 10)
+        controls.players[1].fire = false
+        give(Input.Button(isRight = false, isDown = true), Input.Pointer(200, 100))
+        looks(1)
+        assertFalse(controls.players.any { it.fire || it.right })
+        assertTrue(controls.leftButton)
+    }
 }
