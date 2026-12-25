@@ -1,5 +1,6 @@
 package dev.pelotasplus.historyline.desktop
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -16,8 +17,9 @@ fun main(args: Array<String>) {
     // In the menu of macOS, else "MainKt" when Gradle starts it. Before anything of AWT.
     System.setProperty("apple.awt.application.name", TITLE)
     val settings = File(System.getProperty("user.home"), ".historyline/game-folder.txt")
-    val start = Start(DesktopSource(dataDirArg(args), File("game-data").absoluteFile, settings, ::askForFolder))
+    val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, settings, ::askForFolder)
     application {
+        val start = remember { Start(source, ::exitApplication) }
         Window(::exitApplication, rememberWindowState(size = DpSize(960.dp, 748.dp)), title = TITLE) { App(start) }
     }
 }

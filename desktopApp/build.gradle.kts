@@ -28,9 +28,13 @@ val local = Properties().apply {
 }
 val gameDir: String = local.getProperty("historyline.game.dir") ?: rootProject.file("../History Lines 1914 To 1918 (1992)(Blue Byte)").path
 
+val capturesDir: String = local.getProperty("historyline.captures.dir") ?: rootProject.file("../captures").path
+
 tasks.withType<Test>().configureEach {
-    systemProperty("historyline.game.dir", gameDir)
-    inputs.files(gameDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("historyline.game.dir")
+    for ((name, dir) in listOf("historyline.game.dir" to gameDir, "historyline.captures.dir" to capturesDir)) {
+        systemProperty(name, dir)
+        inputs.files(dir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName(name)
+    }
     testLogging {
         events("skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
