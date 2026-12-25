@@ -4,9 +4,8 @@ This project brings *Historyline 1914-1918* (Blue Byte, 1992) to modern platform
 strategy game of the First World War, on hexes, for two sides on one split screen. It is rebuilt in
 Kotlin from the German DOS version and checked against it, pixel by pixel.
 
-**It cannot be played yet.** This is stage 3 of 8: it starts as the original does, with the logo, the title
-and the main menu. START shows what was chosen instead of a battle. The rules and the computer player are
-there and tested, but nothing shows them yet.
+**This is stage 4 of 8: battles can be played**, against the computer or by two players at one keyboard, on
+all 72 maps. There is no sound yet, and nothing can be saved.
 
 ## What works
 
@@ -17,11 +16,15 @@ there and tested, but nothing shows them yet.
 - The rules: moving, fighting, buildings, depots, trenches, the end of a turn. And the computer player.
   They were compared with recorded battles of the original, and over whole battles on all 72 maps, phase by
   phase, with the Python model of the reverse engineering
+- The battle: both windows, buildings, transports, overview, information, the fights at the end of a turn. It
+  was compared frame by frame with recorded battles of the original, played with the same keys
 - The 320x200 screen, scaled as large as the window allows
 
 Only what the original has will be in it: its screen, its rules, its controls.
 
-No sound yet. The list of the best and the saved games are empty until battles can be won and saved (stage 5).
+Missing until later stages: sound and music, the animated fights (F9 changes nothing yet), new units,
+newspapers and scenes between the battles, the next level of a campaign, saving with D, saved games and the
+list of the best. A battle that is over leads back to the menu.
 
 ## Controls of the menu
 
@@ -34,23 +37,74 @@ No sound yet. The list of the best and the saved games are empty until battles c
 
 The mouse pointer is the game's own and jumps to what the keys choose, as in the original.
 
+## Controls of a battle
+
+| | Player 1 | Player 2 |
+|---|---|---|
+| Move the cursor | Arrows | D or F up, C down, X left, V right |
+| Fire | Space, Enter | Ctrl, Alt |
+
+Germany is on the left, France on the right. With one player it is always the keys of player 1, for France too.
+The mouse moves the cursor of the player chosen in the menu, its left button fires.
+
+Hold fire and signs appear around the cursor for what is possible there. Press a direction, then let fire go:
+
+| | |
+|---|---|
+| Up | Move the unit, or attack with it, as the phase says |
+| Down | Information about the unit |
+| Left | Into the building or transport; on empty ground: end your phase |
+| Right | Overview |
+
+In a building or transport the directions go through its places, and fire shows other signs:
+
+| | |
+|---|---|
+| Up | Take the unit out, in the moving phase |
+| Down | Repair it, in the attacking phase |
+| Left | Choose what to build here: an empty place of a factory, in the attacking phase |
+| Right | Leave |
+
+To let go of a chosen unit, press fire twice quickly on a hex it cannot reach.
+
+One side moves while the other attacks. When both have ended their phase, F1 ends the turn.
+
+| | |
+|---|---|
+| F1 | End of the turn |
+| F2, F3 | Music, effects on or off; not heard yet |
+| F4 | Two numbers of the headquarters' radio |
+| F5, F6 | Joystick 1, 2 on or off; there are none here |
+| F7, F8 | Mouse on or off, its speed |
+| Esc, then Y | Back to the menu; fire says no |
+
+The browser build keeps Ctrl or Alt with C, D, F, V and X from the browser, as player 2 holds fire and presses a
+direction. All other combinations stay the browser's.
+
 ### Bugs of the original, kept
 
 - After a code was opened with Space, fire has to be pressed twice
 - Fire with the pointer beside all items goes back
 - Left or Right pressed in the menu changes the country as soon as the question for it comes up
+- The board of a fight stays in the attacker's half until the turn is over
+- The frame around a long gun or a ship is drawn in the left half, whichever side chose it
+- The signs of player 1 also decide how a hex is drawn again in the half of player 2
 
 ### Different from the original
 
 - An eleventh depot is not finished. The original writes it over the first factory
 - Where the original reads or writes in the memory before or behind the map, nothing happens
+- Only the letter Y ends a battle after Esc. The original asks for the key at its place on a German keyboard
+- A pointer that has reached the edge of the picture goes on moving the cursor of a battle, until a direction key is
+  pressed. A mouse of 1992 had no edge
+- If the window loses the keyboard while fire is held, nothing is ordered
 
 ## Platforms
 
 | Platform | Status |
 |----------|--------|
-| Desktop (JVM) | Titles and menu |
-| Web (Wasm) | Titles and menu, not deployed |
+| Desktop (JVM) | Battles |
+| Web (Wasm) | Battles, not deployed |
 
 ## Getting the game data
 
@@ -105,7 +159,7 @@ historyline.captures.dir=...
 ```
 
 With everything in place, each decoded file must have the hash that the Python tools of the reverse
-engineering give for it, and titles and menu must do what the original did in the recordings.
+engineering give for it, and titles, menu and battles must do what the original did in the recordings.
 
 ## Credits
 
