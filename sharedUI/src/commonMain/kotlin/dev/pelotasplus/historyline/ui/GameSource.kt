@@ -1,0 +1,24 @@
+package dev.pelotasplus.historyline.ui
+
+import dev.pelotasplus.historyline.data.GameFiles
+
+sealed interface Found {
+    data object Nothing : Found
+    class Problem(val message: String) : Found
+    class Game(val files: GameFiles) : Found
+}
+
+/** Where a platform gets the player's files. It calls back on the UI thread. */
+interface GameSource {
+    /** Without asking the player. */
+    fun find(onFound: (Found) -> Unit)
+
+    /** Asks for the folder; does not call back when the player cancels. */
+    fun choose(onFound: (Found) -> Unit)
+
+    /** Null where no files are kept. */
+    val forget: (() -> Unit)?
+
+    /** The start page is shown even when the files are there. */
+    val waitsForPlayer: Boolean
+}
