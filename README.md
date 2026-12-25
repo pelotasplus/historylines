@@ -4,8 +4,9 @@ This project brings *Historyline 1914-1918* (Blue Byte, 1992) to modern platform
 strategy game of the First World War, on hexes, for two sides on one split screen. It is rebuilt in
 Kotlin from the German DOS version and checked against it, pixel by pixel.
 
-**It cannot be played yet.** This is stage 2 of 8: it starts as the original does, with the logo, the title
-and the main menu. START shows what was chosen instead of a battle.
+**It cannot be played yet.** This is stage 3 of 8: it starts as the original does, with the logo, the title
+and the main menu. START shows what was chosen instead of a battle. The rules and the computer player are
+there and tested, but nothing shows them yet.
 
 ## What works
 
@@ -13,6 +14,9 @@ and the main menu. START shows what was chosen instead of a battle.
 - All pictures, animations, maps, tables, fonts, music data and samples are decoded
 - The film of the logo, the title and the whole main menu: codes, settings, the question for the country.
   They were compared with recordings of the original, picture by picture and in the order of the sounds
+- The rules: moving, fighting, buildings, depots, trenches, the end of a turn. And the computer player.
+  They were compared with recorded battles of the original, and over whole battles on all 72 maps, phase by
+  phase, with the Python model of the reverse engineering
 - The 320x200 screen, scaled as large as the window allows
 
 Only what the original has will be in it: its screen, its rules, its controls.
@@ -35,6 +39,11 @@ The mouse pointer is the game's own and jumps to what the keys choose, as in the
 - After a code was opened with Space, fire has to be pressed twice
 - Fire with the pointer beside all items goes back
 - Left or Right pressed in the menu changes the country as soon as the question for it comes up
+
+### Different from the original
+
+- An eleventh depot is not finished. The original writes it over the first factory
+- Where the original reads or writes in the memory before or behind the map, nothing happens
 
 ## Platforms
 
@@ -74,7 +83,8 @@ development server then start without asking.
 ### Modules
 
 - `sharedLogic` - reading the game's files, the game as a `Machine` that takes inputs and gives
-  pictures and sounds, one screen retrace at a time. No Compose
+  pictures and sounds, one screen retrace at a time. `rules` is what the sides may do and what comes of it,
+  `computer` the player that gives orders for one side. No Compose
 - `sharedUI` - the Compose screens
 - `desktopApp`, `webApp` - start-up, storage and finding the player's files
 
