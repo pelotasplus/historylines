@@ -1,0 +1,332 @@
+package dev.pelotasplus.historyline.flow
+
+import dev.pelotasplus.historyline.data.GameFiles
+import dev.pelotasplus.historyline.flow.View.Mode
+import dev.pelotasplus.historyline.flow.View.Sign
+import dev.pelotasplus.historyline.flow.View.Step
+import dev.pelotasplus.historyline.render.BattleArt
+import dev.pelotasplus.historyline.render.BattlePainter
+import dev.pelotasplus.historyline.render.Framebuffer
+import dev.pelotasplus.historyline.render.Marks
+import dev.pelotasplus.historyline.render.Palette
+import dev.pelotasplus.historyline.rules.Result
+import dev.pelotasplus.historyline.rules.TypeFlag
+import dev.pelotasplus.historyline.rules.has
+import dev.pelotasplus.historyline.rules.sameSide
+
+/** A battle as the original's main loop plays it, frame by frame, see THE MAIN LOOP in historyline.chani. */
+internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Battle, private val input: BattleInput) {
+    private val art = BattleArt(files, battle.isWinter)
+    private val desk = Desk(scene, art, battle)
+    val views = desk.views
+    val page = scene.page
+    private val state = battle.state
+    private val painter = desk.painter
+    private val pen = desk.pen
+    val palette = Palette(files.read("0${battle.settings.palette}.pal"))
+    private val map = MapHand(desk)
+    private val holders = HolderHand(desk)
+    private val turn = TurnShow(desk, input, palette)
+    val hasMusic get() = desk.hasMusic
+    private val pads = List(2) { Pad() }
+    private val computers = List(2) { side -> if (battle.settings.isComputer[side]) ComputerHand(desk, holders, views[side]) else null }
+
+    /** The player waits for the end of the computer's thoughts. */
+    private var thinksAlone = false
+
+    /** What lies under the cursors of the overviews. */
+    private val under = arrayOfNulls<ByteArray>(2)
+    private var key = 0
+    private var results: List<Result>? = null
+    private var isOver = false
+    private var frameTicks = FRAME
+    private var hasMouse = true
+    private val hasJoystick = BooleanArray(2) { true }
+    private var mouseSpeed = battle.settings.mouseSpeed
+    private var sequences = if (battle.settings.hasBattleScenes) Sequences.ALL else Sequences.NONE
+
+    private enum class Sequences(val text: Int) { ALL(0x72), SOME(0x71), NONE(0x70) }
+
+    /** The first page. */
+    fun begin(places: List<View.Place>? = null) {
+        page.show(art.screen)
+        for (view in views) {
+            if (places == null) view.center(state.hexes, state.headquarters[view.side].cell + state.hexes.width)
+            else view.goTo(places[view.side], state.hexes)
+            desk.window(view)
+            painter.emptyLine(view.side)
+        }
+        input.mouse(battle.settings.mouseSide, FIRST_MOUSE_WAY)
+    }
+
+    suspend fun Scene.play() {
+        while (!isOver) {
+            ticks = 0
+            key = 0
+            for (view in views) half(view)
+            desk.step()
+            views.forEach(::cursor)
+            flip()
+            desk.endFrame()
+            untilTicks(frameTicks)
+        }
+    }
+
+    private fun cursor(view: View) {
+        if (view.mode == Mode.OVERVIEW) under[view.side] = page.half(view.left)
+        painter.cursor(view)
+    }
+
+    private suspend fun Scene.half(view: View) {
+        val side = view.side
+        input.takeKey().let { if (it != 0) key = it }
+        val computer = computers[side]
+        val pad = if (computer == null) input.pad(battle.playerOf(side)) else Controls.Record().apply { isFireUp = true }
+        if (input.takeLoss()) views.filter { computers[it.side] == null }.forEach(::dropSign)
+        val buttons = if (computer == null) pads[side].read(pad) else buttons(computer, side)
+        if (!buttons.isDirection && view.mode == Mode.MAP) unitLine(view)
+        if (key == ESCAPE && !desk.areKeysBlocked) askForTheEnd() else functionKey()
+        if (view.mode == Mode.MAP) map.play(view, pad, buttons)
+        if (view.mode == Mode.SIGNS) map.signs(view, buttons)
+        when (view.mode) {
+            Mode.OVERVIEW -> overview(view, pad, buttons)
+            Mode.DETAILS -> details(view, pad, buttons)
+            else -> Unit
+        }
+        if (view.mode == Mode.HOLDER) holders.play(view, pad, buttons)
+        if (view.mode == Mode.ENDED) ended(view, buttons)
+        if (view.mode == Mode.OVER) over()
+        desk.playEffect()
+    }
+
+    private fun dropSign(view: View) {
+        val isOpen = view.mode == Mode.SIGNS || view.mode == Mode.HOLDER && (view.step == Step.SLOT_SIGNS || view.step == Step.LIST_SIGNS)
+        if (isOpen) view.sign = Sign.CURSOR
+    }
+
+    private suspend fun Scene.buttons(computer: ComputerHand, side: Int): Buttons {
+        if (thinksAlone) {
+            input.takePress()
+            val before = page.pixels.copyOf()
+            painter.line(side, 0x64)
+            flip()
+            before.copyInto(page.pixels)
+            do {
+                computer.next()
+                retraces(1)
+            } while (computer.isThinking && !input.isPressed)
+            desk.hasMessage.fill(false)
+            thinksAlone = false
+        } else computer.next()
+        desk.tell(side, computer.message)
+        if (computer.isThinking && !desk.isAttacking(side)) painter.progress(side, battle.progress(side))
+        return computer.buttons
+    }
+
+    /** What is known of the unit under the cursor; in the phase of attack its target flashes. */
+    private fun unitLine(view: View) {
+        val side = view.side
+        val index = state.maps[side].unit(view.cell)
+        val there = state.units.getOrNull(index) ?: return
+        if (there.flags2 has TypeFlag.MAN_BUILT || !painter.isSeen(there, side) || desk.hasMessage[side]) return
+        val unit = state.units[state.front(index)]
+        if (desk.isAttacking(side) && unit.target != 0 && sameSide(side, unit.flags)) {
+            val target = unit.target shr 1
+            desk.timers.start(Timers.Kind.HEX, 1, target)
+            val wasMarked = desk.marks.has(target, Marks.Kind.TARGET, side)
+            desk.marks.set(target, Marks.Kind.TARGET, side)
+            desk.hex(side, target)
+            desk.marks.set(target, Marks.Kind.TARGET, side, wasMarked)
+        }
+        painter.unitLine(side, unit)
+        desk.clearLine(side, 5)
+    }
+
+    // ---- keys for both sides
+
+    private suspend fun Scene.askForTheEnd() {
+        desk.say(0, 0x3E)
+        desk.say(1, 0x3F)
+        flip()
+        var answer = input.answer()
+        while (answer == null) {
+            retraces(1)
+            answer = input.answer()
+        }
+        if (answer) {
+            isOver = true
+            return
+        }
+        for (side in 0..1) desk.clearLine(side, 5)
+        input.forgetFire()
+    }
+
+    private suspend fun Scene.functionKey() {
+        if (key == F4) {
+            desk.say(0, 0x59)
+            pen.number(art.frequencies[0], 0x63, 0xBD)
+            pen.number(art.frequencies[1], 0x79, 0xBD)
+            desk.clearLine(0, 5)
+            return
+        }
+        if (desk.areKeysBlocked) return
+        var side = 0
+        var frames = 7
+        val text = when (key) {
+            F2 -> {
+                frames = 5
+                desk.hasMusic = !desk.hasMusic
+                if (desk.hasMusic) play(battle.music) else stopMusic()
+                if (desk.hasMusic) 0x55 else 0x56
+            }
+            F3 -> {
+                frames = 5
+                desk.hasEffects = !desk.hasEffects
+                if (desk.hasEffects) 0x57 else 0x58
+            }
+            F5 -> {
+                hasJoystick[0] = !hasJoystick[0]
+                if (hasJoystick[0]) 0x66 else 0x65
+            }
+            F6 -> {
+                side = 1
+                hasJoystick[1] = !hasJoystick[1]
+                if (hasJoystick[1]) 0x68 else 0x67
+            }
+            F7 -> {
+                hasMouse = !hasMouse
+                input.mouse(battle.settings.mouseSide.takeIf { hasMouse }, FIRST_MOUSE_WAY)
+                if (hasMouse) 0x69 else 0x6A
+            }
+            F8 -> {
+                if (!hasMouse) return
+                mouseSpeed = (mouseSpeed + 1) % MOUSE_WAYS.size
+                input.mouse(battle.settings.mouseSide, MOUSE_WAYS[mouseSpeed])
+                0x6B + mouseSpeed
+            }
+            F9 -> {
+                frames = 5
+                sequences = Sequences.entries[(sequences.ordinal + 1) % 3]
+                sequences.text
+            }
+            else -> return
+        }
+        desk.say(side, text, frames)
+        desk.blockKeys()
+    }
+
+    // ---- overview and details
+
+    private fun overview(view: View, pad: Controls.Record, buttons: Buttons) {
+        val hexes = state.hexes
+        val scale = desk.overview.scale
+        if (view.step == Step.OPENING) {
+            view.overviewColumn = hexes.column(view.corner)
+            view.overviewRow = hexes.row(view.corner)
+            desk.overview.screen(view)
+            desk.effect(0)
+            pads[view.side].pauses = Pad.OVERVIEW
+            view.step = Step.FREE
+        } else {
+            page.setHalf(view.left, under[view.side]!!)
+            if (buttons.fire) {
+                view.set(Mode.MAP, Step.FIRE_IS_DOWN)
+                view.goTo(View.Place(view.overviewRow * hexes.width + view.overviewColumn, view.column, view.row), hexes)
+                desk.window(view)
+                pads[view.side].pauses = Pad.BATTLE
+                pad.isFireUp = false
+                return
+            }
+            if (buttons.up && view.overviewRow > 0) view.overviewRow -= 2
+            if (buttons.down && view.overviewRow < View.lastRow(hexes)) view.overviewRow += 2
+            if (buttons.left && view.overviewColumn > 0) view.overviewColumn -= 2
+            if (buttons.right && view.overviewColumn < View.lastColumn(hexes)) view.overviewColumn += 2
+        }
+        view.x = desk.overview.x(view.side) + (view.overviewColumn shl scale)
+        view.y = desk.overview.y + (view.overviewRow shl scale)
+    }
+
+    private fun details(view: View, pad: Controls.Record, buttons: Buttons) {
+        val side = view.side
+        if (view.step == Step.OPENING) {
+            val there = state.maps[side].unit(view.cell)
+            val unit = state.units.getOrNull(there)
+            view.step = Step.FREE
+            if (unit != null && painter.isSeen(unit, side)) {
+                view.unit = state.front(there)
+                painter.unitScreen(view, view.unit)
+            } else painter.information(view, facts(side))
+            desk.effect(0)
+        }
+        if (buttons.fire) {
+            view.set(Mode.MAP, Step.FIRE_IS_DOWN)
+            pad.isFireUp = false
+            desk.window(view)
+        }
+    }
+
+    private fun facts(side: Int) = BattlePainter.Facts(
+        battle.round, battle.code, battle.best, battle.score, desk.isAttacking(side), battle.showsOwnDepotsOnly,
+        List(2, battle.orders::income), state.attackers[side].size, battle.settings.moveLimit,
+    )
+
+    // ---- the end of a phase
+
+    private suspend fun Scene.ended(view: View, buttons: Buttons) {
+        val side = view.side
+        if (buttons.fire) {
+            view.set(Mode.MAP)
+            desk.tell(side, 0x34)
+            frameTicks = FRAME
+        } else if (views[1 - side].mode != Mode.ENDED) {
+            desk.say(side, if (desk.isAttacking(side)) 0x33 else 0x32)
+            if (computers[side] != null) return
+            thinksAlone = computers[1 - side]?.isThinking == true
+            if (computers[1 - side] != null) frameTicks = 0
+        } else if (key == F1 || computers.none { it == null }) {
+            frameTicks = FRAME
+            key = 0
+            results = with(turn) { play() }
+            computers.forEach { it?.beginTurn() }
+            if (results != null) views.forEach { it.mode = Mode.OVER }
+        } else {
+            frameTicks = FRAME
+            desk.say(0, 0x52)
+            desk.say(1, 0x3F)
+        }
+    }
+
+    /** Shown and waited for in the part of each side. */
+    private suspend fun Scene.over() {
+        val results = results!!
+        val (winner, loser) = when {
+            Result.HEADQUARTERS_TAKEN in results -> 0x3C to 0x3D
+            Result.WON in results -> 0x41 to 0x42
+            else -> 0x42 to 0x42
+        }
+        for (side in 0..1) desk.say(side, if (results[side] == Result.HEADQUARTERS_TAKEN || results[side] == Result.WON) winner else loser)
+        flip()
+        with(turn) { waitForPress() }
+        isOver = true
+    }
+
+    private companion object {
+        const val FRAME = 4
+        const val FIRST_MOUSE_WAY = 10
+        val MOUSE_WAYS = listOf(50, 10, 3)
+        const val ESCAPE = 1
+        const val F1 = 0x3B
+        const val F2 = 0x3C
+        const val F3 = 0x3D
+        const val F4 = 0x3E
+        const val F5 = 0x3F
+        const val F6 = 0x40
+        const val F7 = 0x41
+        const val F8 = 0x42
+        const val F9 = 0x43
+
+        fun Framebuffer.half(left: Int): ByteArray = ByteArray(View.HALF * BattlePainter.BOTTOM) { pixels[Framebuffer.WIDTH * (it / View.HALF) + left + it % View.HALF] }
+
+        fun Framebuffer.setHalf(left: Int, half: ByteArray) = half.forEachIndexed { n, value -> pixels[Framebuffer.WIDTH * (n / View.HALF) + left + n % View.HALF] = value }
+    }
+}

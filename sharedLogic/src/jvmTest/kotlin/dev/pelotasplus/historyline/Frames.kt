@@ -1,0 +1,161 @@
+package dev.pelotasplus.historyline
+
+import dev.pelotasplus.historyline.computer.Chance
+import dev.pelotasplus.historyline.flow.Battle
+import dev.pelotasplus.historyline.flow.BattleInput
+import dev.pelotasplus.historyline.flow.BattleLoop
+import dev.pelotasplus.historyline.flow.BattleSettings
+import dev.pelotasplus.historyline.flow.Controls
+import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.Sound
+import dev.pelotasplus.historyline.render.Framebuffer
+import java.security.MessageDigest
+
+/** A battle of the original frame by frame, see ../tools/frames.py. */
+internal class Frames private constructor(private val name: String, private val rows: List<List<String>>) {
+    constructor(name: String) : this(name, recording(name))
+
+    private val first = Memory("$name-first", "frames")
+    private val inputs = rows.filter { it[0] in INPUTS }
+    private val shown = rows.filter { it[0] in SHOWN }
+
+    fun row(kind: String, n: Int): Int = rows.indices.filter { rows[it][0] == kind }[n]
+    fun isPressed(row: Int) = "ff" in rows[row][2].take(10)
+    fun changed(row: Int, column: Int, value: String) =
+        Frames(name, rows.mapIndexed { n, r -> if (n == row) r.mapIndexed { i, v -> if (i == column) value else v } else r })
+    fun without(row: Int) = Frames(name, rows.filterIndexed { n, _ -> n != row })
+
+    /** What was put in, whoever asks for it. */
+    private inner class Recorded : BattleInput {
+        var next = 0
+        private val row get() = inputs.getOrNull(next)
+        private fun take(kind: String) = row?.takeIf { it[0] == kind }?.also { next++ }
+
+        override val isPressed = false
+
+        override fun pad(player: Int): Controls.Record {
+            return recorded((take("pad") ?: throw Difference("a pad is read, but the original has $row"))[2])
+        }
+
+        override fun takeKey() = row?.takeIf { it[0] == "pad" }?.get(3)?.toInt() ?: 0
+        override fun answer() = take("answer")?.let { it[1] == "yes" }
+        override fun takePress() = take("pressed") != null
+        override fun forgetFire() = Unit
+        override fun takeLoss() = false
+        override fun mouse(player: Int?, speed: Int) = Unit
+    }
+
+    private class Difference(message: String) : Exception(message)
+
+    /** In retraces, ours and the original's, before each page but the first; to be asked for after [difference]. */
+    val waits: List<Pair<Int, Double>>
+        get() = shown.filter { it[0] == "frame" }.map { it[2].toLong() }.zipWithNext { a, b -> (b - a) / CYCLES_A_RETRACE }
+            .let { theirs -> pages.zipWithNext { a, b -> b - a }.zip(theirs) }
+    private val pages = mutableListOf<Int>()
+
+    /** Null if the app shows the same. */
+    fun difference(): String? {
+        val input = Recorded()
+        val battle = Battle(Original.files, first.settings, Chance(1, 281), state = first.state, attacker = first.attacker)
+        lateinit var loop: BattleLoop
+        lateinit var firstPage: ByteArray
+        val machine = Machine(Original.files) {
+            loop = BattleLoop(this, Original.files, battle, input)
+            with(loop) {
+                begin(first.views.map { it.place })
+                firstPage = page.pixels.copyOf()
+                play()
+            }
+        }
+        var at = 0
+        var frame = 0
+        fun fail(what: String): String {
+            val last = inputs.subList(maxOf(0, input.next - 6), input.next).joinToString("\n  ")
+            return "$name, frame $frame: $what\nafter\n  $last\n" + loop.views.joinToString("\n") { "${it.mode} ${it.step} ${it.sign} at ${it.column},${it.row} in ${it.corner}, ${it.x},${it.y}" }
+        }
+        try {
+            repeat(MOST_STEPS) {
+                if (at == shown.size || machine.isOver) return@repeat
+                val flips = machine.flips
+                if (it == 1) differences(unpacked("frames/$name-first.idx.gz"), firstPage)?.let { return fail("the first page: $it") }
+                for (sound in machine.step(emptyList())) {
+                    if (at == shown.size) break
+                    val theirs = shown[at++]
+                    val ours = sound.row()
+                    if (theirs.take(ours.size) != ours) return fail("$ours, but the original has $theirs")
+                }
+                if (machine.flips == flips || at == shown.size) return@repeat
+                pages += it
+                val theirs = shown[at++]
+                if (theirs[0] != "frame") return fail("a page, but the original has $theirs")
+                val wrong = Part.entries.filter { it.hash(machine.page) != theirs[3 + it.ordinal] }
+                if (wrong.isNotEmpty()) {
+                    java.io.File(System.getProperty("java.io.tmpdir"), "$name.idx").writeBytes(machine.page.pixels)
+                    return fail("other pictures: ${wrong.joinToString { it.name }}")
+                }
+                val before = rows.subList(0, row("frame", frame)).count { it[0] in INPUTS }
+                if (input.next != before) return fail("${input.next} inputs were read, the original read $before")
+                frame++
+            }
+        } catch (e: Difference) {
+            return fail(e.message!!)
+        }
+        if (at < shown.size) return fail("the end, but the original has ${shown[at]}")
+        return runCatching { assertSame(Memory("$name-last", "frames").state, battle.state, "$name at its end") }.exceptionOrNull()?.message
+    }
+
+    private fun Sound.row(): List<String> = when (this) {
+        is Sound.Effect -> listOf("effect", "$number")
+        is Sound.Music -> listOf("music", file)
+        Sound.Stop -> listOf("stop")
+    }
+
+    private fun differences(theirs: ByteArray, ours: ByteArray): String? =
+        ours.indices.filter { ours[it] != theirs[it] }.take(5).map { Triple(it % 320, it / 320, "${ours[it]} for ${theirs[it]}") }.takeIf { it.isNotEmpty() }?.toString()
+
+    private companion object {
+        val INPUTS = setOf("pad", "answer", "pressed")
+        val SHOWN = setOf("frame", "effect", "music", "stop")
+        const val CYCLES_A_RETRACE = 141_645.0
+        const val MOST_STEPS = 40_000
+    }
+}
+
+/** The rows of ../tools/frames.py. */
+internal fun recording(name: String): List<List<String>> =
+    unpacked("frames/$name.jsonl.gz").decodeToString().trim().lines().map { row -> row.trim('[', ']').split(", ").map { it.trim('"') } }
+
+/** [bytes]: the original's record of a pad. */
+internal fun recorded(bytes: String): Controls.Record {
+    val isSet = bytes.chunked(2).map { it != "00" }
+    return Controls.Record().apply {
+        left = isSet[0]
+        right = isSet[1]
+        up = isSet[2]
+        down = isSet[3]
+        fire = isSet[4]
+        second = isSet[5]
+        isFireUp = isSet[8]
+    }
+}
+
+internal enum class Part(val left: Int, val rows: IntRange) {
+    LEFT(0, 0..186), RIGHT(160, 0..186), LEFT_LINE(0, 187..199), RIGHT_LINE(160, 187..199);
+
+    fun hash(page: Framebuffer): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        for (y in rows) digest.update(page.pixels, 320 * y + left, 160)
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+internal val Memory.settings: BattleSettings
+    get() = image.at(STATE).let { state ->
+        BattleSettings(
+            state.u16(0x4CC3), isWinter, List(2) { state.u8(0x4D3B + 23 * it) and 2 != 0 }, facts[0].limit, facts[0].hidesDepots,
+            palette = 0, hasBattleScenes = image.u8(BATTLE_OFF) == 0, mouseSide = 0, mouseSpeed = image.u8(MOUSE_SPEED),
+        )
+    }
+private const val STATE = 0x34730
+private const val MOUSE_SPEED = 0x3964B
+private const val BATTLE_OFF = 0x3964D
