@@ -1,0 +1,171 @@
+package dev.pelotasplus.historyline.flow
+
+import dev.pelotasplus.historyline.data.Bytes
+import dev.pelotasplus.historyline.data.DosProgram
+import dev.pelotasplus.historyline.data.GameFiles
+import dev.pelotasplus.historyline.data.Library
+import dev.pelotasplus.historyline.data.Picture
+import dev.pelotasplus.historyline.render.Framebuffer
+import dev.pelotasplus.historyline.render.Palette
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.RestrictsSuspension
+import kotlin.coroutines.createCoroutine
+import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
+import kotlin.coroutines.resume
+
+sealed interface Sound {
+    data class Effect(val number: Int) : Sound
+    data class Music(val file: String) : Sound
+    data object Stop : Sound
+}
+
+/** What the program of a [Machine] draws on, plays and waits for. */
+@RestrictsSuspension
+internal class Scene(val controls: Controls) {
+    /** Drawn on; [flip] shows it. */
+    val page = Framebuffer()
+    var palette = Palette(ByteArray(3 * 256))
+        set(value) {
+            field = value
+            isRecoloured = true
+        }
+    var isPointerShown = false
+
+    /** 72.8 a second; the program sets it to 0. */
+    var ticks = 0
+
+    val visible = Framebuffer()
+    val sounds = mutableListOf<Sound>()
+    var flips = 0
+        private set
+    var brightness = 0
+        private set
+    var isRecoloured = true
+    var next: Continuation<Unit>? = null
+    private var hasMusic = false
+
+    fun play(sound: Sound) {
+        sounds += sound
+        if (sound is Sound.Music) hasMusic = true
+    }
+
+    private suspend fun retrace(): Unit = suspendCoroutineUninterceptedOrReturn {
+        next = it
+        COROUTINE_SUSPENDED
+    }
+
+    suspend fun retraces(count: Int) = repeat(count) { retrace() }
+
+    suspend fun flip() {
+        page.pixels.copyInto(visible.pixels)
+        flips++
+        retrace()
+    }
+
+    suspend fun untilTicks(count: Int) {
+        while (ticks < count) retrace()
+    }
+
+    fun brightness(value: Int) {
+        brightness = value
+        isRecoloured = true
+    }
+
+    suspend fun fadeIn() = fade { it }
+
+    suspend fun fadeOut() = fade { Palette.AT_ONCE - it }
+
+    /** The original sets 256 colours, one a line of the picture, 64 times over; a retrace has 400 such lines. */
+    private suspend fun fade(brightnessAt: (Int) -> Int) {
+        for (n in 1..FADE) {
+            brightness(brightnessAt(4 * (n * 400 / 256 - 1)))
+            retrace()
+        }
+    }
+
+    suspend fun stopMusic() {
+        play(Sound.Stop)
+        if (hasMusic) retraces(MUSIC_FADE)
+        hasMusic = false
+    }
+
+    /** Waits until nothing comes any more, then for something new if [isNew]. */
+    suspend fun waitForInput(isNew: Boolean) {
+        controls.clear()
+        retraces(LOOK)
+        do {
+            val wasAny = controls.isAny
+            controls.clear()
+            retraces(LOOK)
+        } while (wasAny)
+        if (isNew) while (!controls.isAny) retrace()
+    }
+
+    private companion object {
+        const val FADE = 41
+        const val MUSIC_FADE = 35
+        const val LOOK = 6
+    }
+}
+
+/** Runs a program one retrace of the screen, 1/70 s, at a time. The same inputs always give the same result. */
+class Machine internal constructor(keyTables: Bytes, private val pointer: Picture, program: suspend Scene.() -> Unit) {
+    internal constructor(files: GameFiles, program: suspend Scene.() -> Unit) : this(
+        DosProgram(files.read("hl.exe"), DosProgram.HL).at(0x3E55, 0x0B30),
+        Library(files.read("mnumisc.lib")).pictures().first(),
+        program,
+    )
+
+    private val scene = Scene(Controls(keyTables))
+    private var untilTick = 0L
+
+    val shown = Framebuffer()
+    var colours: IntArray = IntArray(256)
+        private set
+    var isOver = false
+        private set
+
+    internal val page: Framebuffer get() = scene.visible
+    internal val flips: Int get() = scene.flips
+    internal val brightness: Int get() = scene.brightness
+
+    init {
+        scene.next = program.createCoroutine(scene, Continuation(EmptyCoroutineContext) {
+            it.getOrThrow()
+            isOver = true
+        })
+    }
+
+    fun step(inputs: List<Input>): List<Sound> {
+        if (isOver) return emptyList()
+        inputs.forEach(scene.controls::give)
+        untilTick += TICKS_A_SECOND * RETRACE
+        while (untilTick >= TICK * RETRACES_A_SECOND) {
+            untilTick -= TICK * RETRACES_A_SECOND
+            scene.controls.tick()
+            scene.ticks++
+        }
+        scene.next!!.resume(Unit)
+        show()
+        return scene.sounds.toList().also { scene.sounds.clear() }
+    }
+
+    private fun show() {
+        scene.visible.pixels.copyInto(shown.pixels)
+        if (scene.isPointerShown) shown.draw(pointer, scene.controls.x, scene.controls.y)
+        if (scene.isRecoloured) colours = scene.palette.argb(scene.brightness)
+        scene.isRecoloured = false
+    }
+
+    companion object {
+        /** A retrace lasts [RETRACE] / [RETRACES_A_SECOND] seconds, the VGA's dots of a picture by its clock. */
+        const val RETRACE = 359_200L
+        const val RETRACES_A_SECOND = 25_175_000L
+
+        /** A tick is [TICK] / [TICKS_A_SECOND] seconds. */
+        private const val TICK = 16_383L
+        private const val TICKS_A_SECOND = 1_193_182L
+    }
+}
