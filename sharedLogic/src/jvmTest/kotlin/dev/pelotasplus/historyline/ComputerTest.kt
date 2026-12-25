@@ -55,7 +55,7 @@ class ComputerTest {
             state.attackers.forEach { it.clear() }
             state.raw[attacker] += orders.income(attacker)
             val players = List(2) { ComputerPlayer(orders, it, memories) }
-            fun give(side: Int) = players[side].commands(side == attacker).forEach {
+            fun give(side: Int) = players[side].commands(side == attacker).filterNotNull().forEach {
                 given += it::class
                 orders.carryOut(it, side, memories)
             }

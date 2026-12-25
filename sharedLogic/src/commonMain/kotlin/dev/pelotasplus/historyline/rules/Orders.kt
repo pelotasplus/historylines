@@ -34,9 +34,11 @@ internal class Orders(internal val state: BattleState, private val moveLimit: Li
         units[unit].let { movement.reach(unit, it.cell(side), it.moves, side, it.avoids(side)) }
 
     fun goals(unit: Int, side: Int, reach: Reach): List<Int> =
-        reach.cells.filter { check(it, unit, side).refusal == null }.take(Movement.MAX_NODES)
+        reach.cells.filter { mayStop(unit, it, side) }.take(Movement.MAX_NODES)
 
-    private fun isAtLimit(side: Int) = moveLimit[side].let { it != null && state.attackers[side].size >= it }
+    fun mayStop(unit: Int, cell: Int, side: Int) = check(cell, unit, side).refusal == null
+
+    fun isAtLimit(side: Int) = moveLimit[side].let { it != null && state.attackers[side].size >= it }
 
     // ---- moving
 
@@ -89,7 +91,7 @@ internal class Orders(internal val state: BattleState, private val moveLimit: Li
         val front = state.front(unit)
         val reach = reachOnMap(front, side)
         if (reach.cells.size <= 1) return Answer(false, CANNOT_MOVE)
-        return go(front, units[front].cell(side), to, side, reach, leavesMap = true)
+        return go(front, to, side, reach, NO_UNIT)
     }
 
     /** Out of its building or transport. */
@@ -105,8 +107,33 @@ internal class Orders(internal val state: BattleState, private val moveLimit: Li
         return answer ?: Answer(false)
     }
 
-    private fun holderOf(unit: Int, side: Int): Holder? =
+    fun holderOf(unit: Int, side: Int): Holder? =
         listOf(state.factories, state.depots, state.cargos, state.headquarters).flatten().firstOrNull { !it.isDead && unit in it.inside[side] }
+
+    /** A unit on the cell of its building or transport, with its slot empty, before it has a goal. */
+    class Leaving(val unit: Int, val holder: Holder, val reach: Reach)
+
+    fun takeOut(unit: Int, side: Int): Leaving {
+        val holder = requireNotNull(holderOf(unit, side)) { "Unit $unit is in no building" }
+        holder.inside[side][holder.inside[side].indexOf(unit)] = NO_UNIT
+        val reach = reachOut(unit, holder.cell, side)
+        state.maps[side].setUnit(holder.cell, unit)
+        return Leaving(unit, holder, reach)
+    }
+
+    fun putBack(leaving: Leaving, slot: Int, side: Int) {
+        val holder = leaving.holder
+        state.maps[side].setUnit(holder.cell, if (holder.isTransport) holder.unit else INSIDE)
+        units[leaving.unit].pos[side] = holder.places[0]
+        holder.inside[side][slot] = leaving.unit
+    }
+
+    private fun reachOut(index: Int, cell: Int, side: Int): Reach {
+        val unit = units[index]
+        unit.pos[side] = 2 * cell + 1
+        val avoid = foreignBuildings(side) or if (unit.flags2 has TypeFlag.MAN_BUILT) NOT_FOR_MAN_BUILT else 0
+        return movement.reach(index, cell, if (unit.flags2 has TypeFlag.BALLOON) POINTS_OUT_BALLOON else POINTS_OUT, side, avoid)
+    }
 
     private class WayOut(val reach: Reach, val goTo: (Int) -> Answer)
 
@@ -121,15 +148,12 @@ internal class Orders(internal val state: BattleState, private val moveLimit: Li
         val cell = holder.cell
         val before = map.unit(cell)
         inside[slot] = NO_UNIT
-        unit.pos[side] = 2 * cell + 1
         var hasGone = false
-        val avoid = foreignBuildings(side) or if (unit.flags2 has TypeFlag.MAN_BUILT) NOT_FOR_MAN_BUILT else 0
-        val points = if (unit.flags2 has TypeFlag.BALLOON) POINTS_OUT_BALLOON else POINTS_OUT
-        val reach = movement.reach(index, cell, points, side, avoid)
+        val reach = reachOut(index, cell, side)
         map.setUnit(cell, index)
         val result = block(WayOut(reach) { to ->
             map.setUnit(cell, before)
-            go(index, cell, to, side, reach, leavesMap = false).also { hasGone = it.isDone }
+            go(index, to, side, reach, before).also { hasGone = it.isDone }
         })
         if (!hasGone) {
             map.setUnit(cell, if (isOrder && !holder.isTransport) INSIDE else before)
@@ -139,35 +163,70 @@ internal class Orders(internal val state: BattleState, private val moveLimit: Li
         return result
     }
 
-    private fun go(index: Int, from: Int, to: Int, side: Int, reach: Reach, leavesMap: Boolean): Answer {
+    private fun go(unit: Int, to: Int, side: Int, reach: Reach, covered: Int): Answer {
+        val way = way(unit, to, side, reach)
+        if (way.cells.isEmpty()) return Answer(false, way.refusal)
+        val walk = Walk(unit, way, side, covered)
+        while (true) walk.step()?.let { return it }
+    }
+
+    /** From the goal back to the start; without cells if there is none. */
+    class Way(val cells: List<Int>, val refusal: Int? = null)
+
+    /** For a front half or a whole that stands on the map. */
+    fun way(index: Int, to: Int, side: Int, reach: Reach): Way {
         val unit = units[index]
-        if (to !in 0 until hexes.size || to !in reach || to == from) return Answer(false)
-        if (unit.isFlying && state.ground(side, to).flags has GroundFlag.NOT_AIR) return Answer(false)
-        val goal = check(to, index, side)
-        if (goal.refusal != null) return Answer(false, goal.refusal)
-        val way = movement.way(index, from, to, side) { it in reach } ?: return Answer(false, TOO_FAR)
-        val map = state.maps[side]
-        if (leavesMap) map.setUnit(from, NO_UNIT)
-        state.attackers[side] += index
-        val there = map.unit(to)
-        unit.target = unit.pos[side]
-        unit.dir[side] = hexes.direction(way[1], to)
-        unit.pos[side] = 2 * to + 1
-        val rear = if (unit.isLong) units[index + 1] else null
-        if (rear != null) {
-            map.setUnit(rear.cell(side), NO_UNIT)
-            rear.pos[side] = 2 * way[1] + 1
-            rear.dir[side] = unit.dir[side]
-            map.setUnit(way[1], index + 1)
+        val from = unit.cell(side)
+        if (to !in 0 until hexes.size || to !in reach || to == from) return Way(emptyList())
+        if (unit.isFlying && state.ground(side, to).flags has GroundFlag.NOT_AIR) return Way(emptyList())
+        check(to, index, side).refusal?.let { return Way(emptyList(), it) }
+        return movement.way(index, from, to, side) { it in reach }?.let { Way(it) } ?: Way(emptyList(), TOO_FAR)
+    }
+
+    /** [covered] is what the unit leaves behind on its first cell. */
+    inner class Walk(val index: Int, way: Way, val side: Int, covered: Int) {
+        private val cells = way.cells
+        private var left = cells.size - 1
+        private val unit = units[index]
+        private val rear = if (unit.isLong) units[index + 1] else null
+        private val map = state.maps[side]
+        private var underFront = covered
+        private var underRear = NO_UNIT
+
+        init {
+            state.attackers[side] += index
+            unit.target = unit.pos[side]
         }
-        if (unit.isCarrier) state.moveCargo(unit, side)
-        unit.order = goal.order
-        unit.done = unit.done or Done.MOVED
-        unit.flags = unit.flags and (Flag.HELD or Flag.CHOSEN).inv() or Flag.ACTED
-        map.setUnit(to, index)
-        arrive(index, goal, to, there, side)
-        if (rear != null) rear.flags = rear.flags and Flag.CHOSEN.inv() or Flag.ACTED
-        return Answer(true, HAS_MOVED)
+
+        /** One hex further; [show] gets each cell that has changed. Null until the goal is reached. */
+        fun step(show: (Int) -> Unit = {}): Answer? {
+            val from = unit.cell(side)
+            val to = cells[--left]
+            val goal = if (left == 0) check(to, index, side) else null
+            val behind = if (rear == null) from else rear.cell(side)
+            map.setUnit(behind, if (rear == null) underFront else underRear)
+            show(behind)
+            underRear = underFront
+            underFront = map.unit(to)
+            map.setUnit(to, index)
+            unit.dir[side] = hexes.direction(from, to)
+            unit.pos[side] = 2 * to + 1
+            show(to)
+            if (rear != null) {
+                map.setUnit(from, index + 1)
+                rear.dir[side] = unit.dir[side]
+                rear.pos[side] = 2 * from + 1
+                show(from)
+            }
+            if (unit.isCarrier) state.moveCargo(unit, side)
+            if (goal == null) return null
+            unit.order = goal.order
+            unit.done = unit.done or Done.MOVED
+            unit.flags = unit.flags and (Flag.HELD or Flag.CHOSEN).inv() or Flag.ACTED
+            arrive(index, goal, to, underFront, side)
+            if (rear != null) rear.flags = rear.flags and Flag.CHOSEN.inv() or Flag.ACTED
+            return Answer(true, HAS_MOVED)
+        }
     }
 
     private fun arrive(index: Int, goal: Goal, to: Int, there: Int, side: Int) {
@@ -217,15 +276,22 @@ internal class Orders(internal val state: BattleState, private val moveLimit: Li
 
     // ---- attacking and digging
 
+    fun reasonForNoTargets(unit: Int): Int = units[unit].let {
+        when {
+            it.flags2 has TypeFlag.BUILDS_DEPOT -> if (it.cargo == 0) NO_CHARGE else NO_PLACE_FOR_DEPOT
+            it.flags2 has TypeFlag.DIGS -> NOTHING_TO_DIG
+            else -> NO_TARGET
+        }
+    }
+
     /** [target] is a cell. Depot builders and diggers never attack: they lay and finish depots and dig trenches. */
     fun attack(unit: Int, target: Int, side: Int): Answer {
         val me = units[unit]
         val builds = me.flags2 has TypeFlag.BUILDS_DEPOT
         val digs = me.flags2 has TypeFlag.DIGS
         if (isAtLimit(side)) return Answer(false, NO_MOVES_LEFT)
-        if (builds && me.cargo == 0) return Answer(false, NO_CHARGE)
         val targets = targetsOf(unit, side)
-        if (targets.isEmpty()) return Answer(false, if (builds) NO_PLACE_FOR_DEPOT else if (digs) NOTHING_TO_DIG else NO_TARGET)
+        if (builds && me.cargo == 0 || targets.isEmpty()) return Answer(false, reasonForNoTargets(unit))
         if (target !in targets) return Answer(false, NOT_A_TARGET)
         val (order, text) = when {
             builds && state.maps[side].ground(target) == Tile.foundation[0] -> {

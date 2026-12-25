@@ -42,7 +42,7 @@ class ThinkingTimeTest {
             if (!hasNext) break
             steps.next()
         }
-        val commands = computer.commands(attacks = false).iterator()
+        val commands = computer.commands(attacks = false).filterNotNull().iterator()
         var longest = Duration.ZERO
         var count = 0
         while (true) {

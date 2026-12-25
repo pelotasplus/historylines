@@ -2,7 +2,9 @@ package dev.pelotasplus.historyline.rules
 
 import dev.pelotasplus.historyline.data.UnitType
 
-internal class Fight(val attacker: Int, val defender: Int, val menBefore: Pair<Int, Int>, val menAfter: Pair<Int, Int>)
+internal class Fight(val attacker: Int, val defender: Int, val menBefore: Pair<Int, Int>, val menAfter: Pair<Int, Int>) {
+    fun hasFallen(unit: Int) = (if (unit == attacker) menAfter.first else menAfter.second) == 0
+}
 
 /** [code]: the original's number for it. */
 internal enum class Result(val code: Int) {
@@ -12,8 +14,19 @@ internal enum class Result(val code: Int) {
 /** [results] by side; null while the battle goes on. */
 internal class TurnResult(val fights: List<Fight>, val results: List<Result>?)
 
-/** Ends a turn in which side [waiting] attacked and the other one moved. */
-internal fun BattleState.resolve(waiting: Int): TurnResult = TurnEnd(this, waiting).resolve()
+/** What there is to see while a turn ends; the units stand in the state as they are at that moment. */
+internal sealed interface Event {
+    class BeforeFight(val attacker: Int, val defender: Int) : Event
+    class Fought(val fight: Fight) : Event
+    class BeforeCapture(val cell: Int) : Event
+    data object Captured : Event
+    class Over(val result: TurnResult) : Event
+}
+
+/** Ends a turn in which side [waiting] attacked and the other one moved, as far as the events are asked for. */
+internal fun BattleState.resolving(waiting: Int): Sequence<Event> = TurnEnd(this, waiting).resolve()
+
+internal fun BattleState.resolve(waiting: Int): TurnResult = (resolving(waiting).last() as Event.Over).result
 
 private class TurnEnd(private val state: BattleState, private val waiting: Int) {
     private val hexes = state.hexes
@@ -22,23 +35,32 @@ private class TurnEnd(private val state: BattleState, private val waiting: Int) 
     private val map = state.maps[waiting]
     private var isHeadquartersTaken = false
 
-    fun resolve(): TurnResult {
-        val fights = state.attackers[waiting].mapNotNull(::attack)
+    fun resolve(): Sequence<Event> = sequence {
+        val fights = mutableListOf<Fight>()
+        for (attacker in state.attackers[waiting]) {
+            val index = state.front(attacker)
+            val target = units[attacker].target shr 1
+            if (map.unit(target) > LAST_UNIT) continue
+            val other = state.front(map.unit(target))
+            yield(Event.BeforeFight(index, other))
+            fights += attack(index, other, target).also { yield(Event.Fought(it)) }
+        }
         units.indices.forEach(::bury)
-        units.indices.forEach(::carryOut)
+        for ((n, unit) in units.withIndex()) if (!unit.isDead) {
+            val isCapture = unit.order == Order.CAPTURE
+            if (isCapture) yield(Event.BeforeCapture(buildingOf(unit).cell))
+            carryOut(n)
+            if (isCapture) yield(Event.Captured)
+        }
         shareHolders()
         shareUnits()
         units.forEach(::beginTurn)
-        return TurnResult(fights, results())
+        yield(Event.Over(TurnResult(fights, results())))
     }
 
-    private fun attack(attacker: Int): Fight? {
-        val target = units[attacker].target shr 1
-        val index = state.front(attacker)
+    private fun attack(index: Int, other: Int, target: Int): Fight {
         val me = units[index]
         val start = me.cell(waiting)
-        if (map.unit(target) > LAST_UNIT) return null
-        val other = state.front(map.unit(target))
         val them = units[other]
         val (mine, theirs) = listOf(me to start, them to target).map { (unit, cell) ->
             Fighter(state.type(unit), unit, state.tables.cover[state.ground(waiting, cell).cover])
@@ -173,7 +195,6 @@ private class TurnEnd(private val state: BattleState, private val waiting: Int) 
 
     private fun carryOut(index: Int) {
         val unit = units[index]
-        if (unit.isDead) return
         when (unit.order) {
             Order.CARRY -> carry(unit)
             Order.ENTER -> if (unit.isCarrier) deliver(buildingOf(unit))

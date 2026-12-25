@@ -22,19 +22,23 @@ internal class ComputerPlayer(private val orders: Orders, private val side: Int,
 
     fun plan(): Sequence<Unit> = Planning(known, orders).plan(goals)
 
-    /** Each has to be carried out before the next is asked for. */
-    fun commands(attacks: Boolean): Sequence<Command> = sequence {
+    /** Each has to be given before the next is asked for. Null means that it still looks for one, a frame of the original. */
+    fun commands(attacks: Boolean): Sequence<Command?> = sequence {
         val jobs = if (attacks) memories.attacks else memories.moves
         units.forEachIndexed { n, unit -> if (!unit.isDead && known.isMine(unit)) jobs[n].reach = -1 }
+        yield(null)
         askThoseInBuildings(attacks)
+        yield(null)
         first(jobs)
         while (true) {
+            yield(null)
             val next = units.indices.filter { n ->
                 val unit = units[n]
                 jobs[n].value > -1 && !unit.isDead && !unit.hasActed && known.isMine(unit) && jobs[n].kind != Job.NONE && jobs[n].reach < 0
             }.maxByOrNull { jobs[it].value } ?: break
             order(next, jobs[next])
         }
+        yield(null)
         if (attacks) yieldAll(purchases())
         yield(Command.End)
     }
@@ -53,15 +57,19 @@ internal class ComputerPlayer(private val orders: Orders, private val side: Int,
         }
     }
 
-    private suspend fun SequenceScope<Command>.first(jobs: List<Job>) = units.forEachIndexed { n, unit ->
+    private suspend fun SequenceScope<Command?>.first(jobs: List<Job>) = units.forEachIndexed { n, unit ->
         val job = jobs[n]
-        if (unit.isDead || !known.isMine(unit)) return@forEachIndexed
+        if (unit.isDead || !known.isMine(unit) || job.kind == Job.NONE) return@forEachIndexed
+        yield(null)
         when (job.kind) {
             Job.GANG -> {
                 yield(Command.Move(n, job.goal shr 1))
                 job.finish(job.value)
             }
-            Job.STAY -> job.finish(job.value)
+            Job.STAY -> {
+                job.finish(job.value)
+                yield(null)
+            }
             Job.BOARD -> {
                 walk(n, job.goal shr 1)
                 job.finish()
@@ -70,6 +78,7 @@ internal class ComputerPlayer(private val orders: Orders, private val side: Int,
                 job.finish()
                 attack(n, job.goal shr 1)
             }
+            else -> yield(null)
         }
     }
 
@@ -79,7 +88,7 @@ internal class ComputerPlayer(private val orders: Orders, private val side: Int,
         this.value = value
     }
 
-    private suspend fun SequenceScope<Command>.order(n: Int, job: Job) {
+    private suspend fun SequenceScope<Command?>.order(n: Int, job: Job) {
         when (job.kind) {
             Job.ATTACK -> attack(n, job.goal shr 1)
             Job.GO, Job.FETCH -> walk(n, job.goal shr 1)
@@ -95,13 +104,13 @@ internal class ComputerPlayer(private val orders: Orders, private val side: Int,
         job.finish()
     }
 
-    private suspend fun SequenceScope<Command>.attack(n: Int, cell: Int) {
+    private suspend fun SequenceScope<Command?>.attack(n: Int, cell: Int) {
         val there = known.unitAt(cell)
         if (there <= LAST_UNIT && !units[there].isDead) yield(Command.Attack(n, there))
     }
 
     /** As far along the way to the goal as this turn allows. */
-    private suspend fun SequenceScope<Command>.walk(n: Int, goal: Int) {
+    private suspend fun SequenceScope<Command?>.walk(n: Int, goal: Int) {
         val way = known.wayTo(goal, n, overEnemies = false, overOwn = false) ?: known.wayTo(goal, n, overOwn = false)
             ?: known.wayTo(goal, n) ?: return
         val cells = orders.goals(n, side, orders.reachOnMap(n, side)).toSet()
@@ -115,7 +124,7 @@ internal class ComputerPlayer(private val orders: Orders, private val side: Int,
     }
 
     /** To a cell beside the leader; else the job becomes a walk to it. */
-    private suspend fun SequenceScope<Command>.follow(n: Int, job: Job) {
+    private suspend fun SequenceScope<Command?>.follow(n: Int, job: Job) {
         val unit = units[n]
         val leader = units[job.goal]
         val here = known.cell(leader)

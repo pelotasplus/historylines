@@ -68,6 +68,12 @@ internal sealed interface Command {
 internal class Memories(val roles: List<Role>, val chance: Chance) {
     val moves = MutableList(BattleState.UNITS) { Job() }
     val attacks = MutableList(BattleState.UNITS) { Job() }
+
+    /** For a new unit with a number that another one had. */
+    fun forget(unit: Int) {
+        moves[unit] = Job()
+        attacks[unit] = Job()
+    }
 }
 
 internal fun Orders.carryOut(command: Command, side: Int, memories: Memories) {
@@ -76,10 +82,7 @@ internal fun Orders.carryOut(command: Command, side: Int, memories: Memories) {
         is Command.Leave -> leave(command.unit, side)
         is Command.Attack -> attack(command.unit, state.units[command.target].cell(side), side)
         is Command.Repair -> repair(command.unit, side)
-        is Command.Build -> build(command.type, command.factory, side)?.let {
-            memories.moves[it] = Job()
-            memories.attacks[it] = Job()
-        }
+        is Command.Build -> build(command.type, command.factory, side)?.let(memories::forget)
         Command.End -> Unit
     }
 }

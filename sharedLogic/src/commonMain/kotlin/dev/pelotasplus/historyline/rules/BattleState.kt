@@ -129,6 +129,18 @@ internal class BattleState(
     /** The front half of a long unit, or the unit itself. */
     fun front(unit: Int): Int = if (units[unit].isRear) unit - 1 else unit
 
+    /** The building at [cell], or the inside of the transport there. */
+    fun holderAt(cell: Int, side: Int): Holder {
+        val ground = ground(side, cell).flags
+        fun List<Holder>.here() = first { !it.isDead && 2 * cell in it.places }
+        return when {
+            ground has GroundFlag.ANY_FACTORY -> factories.here()
+            ground has GroundFlag.ANY_DEPOT -> depots.here()
+            ground has GroundFlag.HEADQUARTERS -> headquarters[if (sameSide(side, ground)) side else 1 - side]
+            else -> maps[side].unit(cell).let { cargos[units[if (units[it].flags has Flag.REAR_OF_CARRIER) it - 1 else it].cargo] }
+        }
+    }
+
     fun nextNumber(type: Int, side: Int): Int =
         counts[type][side].also { counts[type][side] = it + 2 and 0xFF }
 

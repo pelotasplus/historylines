@@ -14,6 +14,7 @@ internal object Flag {
     const val BUILT = 0x400
     const val REPAIRED = 0x800
     const val CARRIER = 0x1000
+    const val REAR_OF_CARRIER = 0x2000
     const val IS_LOADED_INTO = 0x3000
     const val HELD = 0x4000
     const val DEAD = 0x8000
@@ -43,6 +44,10 @@ internal object GroundFlag {
     const val DEPOT = 0x100
     const val FACTORY = 0x400
     const val BUILDING = 0x540
+
+    /** Any hex of one, not only the entrance. */
+    const val ANY_DEPOT = 0x80
+    const val ANY_FACTORY = 0x200
     const val NOT_AIR = 0x4000
     const val FREE = 0x8000
 }
