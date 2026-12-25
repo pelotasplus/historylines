@@ -1,0 +1,20 @@
+package dev.pelotasplus.historyline
+
+import dev.pelotasplus.historyline.data.Tpwm
+import org.junit.Assume.assumeTrue
+import java.io.File
+
+/** The original game and what was recorded of it; tests are skipped where they are missing. */
+object Original {
+    private val game = File(System.getProperty("historyline.game.dir").orEmpty())
+    private val captures = File(System.getProperty("historyline.captures.dir").orEmpty())
+
+    fun file(name: String): ByteArray = read(game, name)
+    fun capture(name: String): ByteArray = read(captures, name)
+    fun loaded(name: String): ByteArray = file(name).let { if (Tpwm.isPacked(it)) Tpwm.unpack(it).data else it }
+
+    private fun read(folder: File, name: String): ByteArray {
+        assumeTrue("no $folder", folder.isDirectory)
+        return File(folder, name).readBytes()
+    }
+}
