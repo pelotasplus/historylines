@@ -3,7 +3,10 @@
 set -e
 cd "$(dirname "$0")"
 
-python3 ../tools/app_files.py check
+python3 ../tools/app_files.py check &
+files=$!
+python3 ../tools/plays.py check || { wait $files; exit 1; }
+wait $files
 ./gradlew :sharedLogic:jvmTest :sharedLogic:wasmJsBrowserTest :sharedUI:jvmTest :sharedUI:wasmJsBrowserTest \
     :desktopApp:test :webApp:wasmJsBrowserTest :webApp:wasmJsBrowserDistribution
 
