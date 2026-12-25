@@ -59,11 +59,6 @@ class StartTest {
     }
 
     @Test
-    fun failing() {
-        assertEquals("x", Start(Prepared(Found.Nothing)).apply { begin(); fail("x") }.problem())
-    }
-
-    @Test
     fun searchesOnlyOnce() {
         val source = Prepared(Found.Nothing)
         Start(source).apply { begin(); begin() }

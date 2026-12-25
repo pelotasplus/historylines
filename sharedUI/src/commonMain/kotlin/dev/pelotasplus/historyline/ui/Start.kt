@@ -4,14 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.pelotasplus.historyline.data.GameFiles
+import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.game
 
 /** The way from the start page to the game. */
-class Start(private val source: GameSource) {
+class Start(private val source: GameSource, private val onLeave: () -> Unit = {}) {
     sealed interface Page {
         data object Looking : Page
         class Ask(val problem: String?) : Page
         class Ready(val files: GameFiles) : Page
-        class Playing(val files: GameFiles) : Page
+        class Playing(val files: GameFiles, val machine: Machine) : Page
     }
 
     var page: Page by mutableStateOf(Page.Looking)
@@ -30,7 +33,7 @@ class Start(private val source: GameSource) {
     fun choose() = source.choose(::show)
 
     fun play() {
-        (page as? Page.Ready)?.let { page = Page.Playing(it.files) }
+        (page as? Page.Ready)?.let { page = playing(it.files) }
     }
 
     fun forget() {
@@ -38,15 +41,23 @@ class Start(private val source: GameSource) {
         page = Page.Ask(null)
     }
 
-    fun fail(message: String) {
-        page = Page.Ask(message)
+    /** After the game has ended. */
+    fun leave() {
+        val files = (page as? Page.Playing)?.files ?: return
+        if (source.waitsForPlayer) page = Page.Ready(files) else onLeave()
+    }
+
+    private fun playing(files: GameFiles): Page = try {
+        Page.Playing(files, game(files))
+    } catch (e: ImportException) {
+        Page.Ask(e.message)
     }
 
     private fun show(found: Found) {
         page = when (found) {
             Found.Nothing -> Page.Ask(null)
             is Found.Problem -> Page.Ask(found.message)
-            is Found.Game -> if (source.waitsForPlayer) Page.Ready(found.files) else Page.Playing(found.files)
+            is Found.Game -> if (source.waitsForPlayer) Page.Ready(found.files) else playing(found.files)
         }
     }
 }

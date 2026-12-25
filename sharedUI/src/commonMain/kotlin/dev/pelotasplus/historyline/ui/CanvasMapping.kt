@@ -1,6 +1,8 @@
 package dev.pelotasplus.historyline.ui
 
 import androidx.compose.ui.geometry.Rect
+import dev.pelotasplus.historyline.render.Framebuffer
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 object CanvasMapping {
@@ -13,5 +15,13 @@ object CanvasMapping {
         val left = ((w - 4f * scale) / 2f).roundToInt().toFloat()
         val top = ((h - 3f * scale) / 2f).roundToInt().toFloat()
         return Rect(left, top, left + width, top + height)
+    }
+
+    /** The pixel of the game at a place on a canvas of [w] by [h]; beside the picture the nearest one. */
+    fun pixelAt(x: Float, y: Float, w: Float, h: Float): Pair<Int, Int> {
+        val picture = destRect(w, h)
+        if (picture.isEmpty) return 0 to 0
+        fun pixel(at: Float, size: Float, pixels: Int) = floor(at * pixels / size).toInt().coerceIn(0, pixels - 1)
+        return pixel(x - picture.left, picture.width, Framebuffer.WIDTH) to pixel(y - picture.top, picture.height, Framebuffer.HEIGHT)
     }
 }

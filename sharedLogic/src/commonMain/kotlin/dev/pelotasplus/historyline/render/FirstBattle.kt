@@ -9,14 +9,12 @@ import dev.pelotasplus.historyline.data.names
 import dev.pelotasplus.historyline.data.screen
 import dev.pelotasplus.historyline.data.unitTypes
 
-/** What the app shows until there is a game to play: the title, and the first battle as it begins. */
-class FirstPictures(private val files: GameFiles) {
-    class Shown(val frame: Framebuffer, val palette: Palette)
+/** The first battle as it begins. */
+internal class FirstBattle(private val files: GameFiles) {
+    val palette = Palette(files.read("00.pal"))
+    val frame: Framebuffer = battle()
 
-    val title: Shown = screen(files.read("hllogo.iff")).let { Shown(Framebuffer().apply { show(it) }, Palette(it.colours)) }
-    val battle: Shown = battle()
-
-    private fun battle(): Shown {
+    private fun battle(): Framebuffer {
         val frame = Framebuffer().apply { show(screen(files.read("game.iff"))) }
         val map = hexMap(files.read("map/00.fin"))
         val types = unitTypes(files.read("unit.dat"))
@@ -38,7 +36,7 @@ class FirstPictures(private val files: GameFiles) {
                 }
             }
         }
-        return Shown(frame, Palette(files.read("00.pal")))
+        return frame
     }
 
     private fun pictures(names: String, library: String): List<Picture> {
