@@ -115,6 +115,13 @@ internal class Library(data: ByteArray) {
         return if (Tpwm.isPacked(body)) Tpwm.unpack(body).data else body
     }
 
+    /** The picture that begins at [start] of the file. */
+    fun picture(start: Int): Picture {
+        val index = entries.indexOfFirst { it.start == start }
+        if (index < 0) throw ImportException("A library is damaged.")
+        return picture(item(index), entries[index].name)
+    }
+
     fun pictures(): List<Picture> = entries.indices.map { picture(item(it), entries[it].name) }
 
     private companion object {
