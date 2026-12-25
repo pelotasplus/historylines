@@ -5,10 +5,14 @@ import dev.pelotasplus.historyline.data.DosProgram
 import dev.pelotasplus.historyline.data.RuleTables
 import dev.pelotasplus.historyline.data.grounds
 import dev.pelotasplus.historyline.data.unitTypes
+import dev.pelotasplus.historyline.flow.View
+import dev.pelotasplus.historyline.render.BattlePainter
+import dev.pelotasplus.historyline.render.Marks
 import dev.pelotasplus.historyline.rules.BattleState
 import dev.pelotasplus.historyline.rules.BattleUnit
 import dev.pelotasplus.historyline.rules.Hexes
 import dev.pelotasplus.historyline.rules.Holder
+import dev.pelotasplus.historyline.rules.Orders
 import dev.pelotasplus.historyline.rules.SideMap
 import java.io.ByteArrayInputStream
 import java.util.zip.GZIPInputStream
@@ -16,9 +20,11 @@ import kotlin.test.assertEquals
 
 internal val ruleTables by lazy { RuleTables(DosProgram(Original.loaded("hl.exe"), DosProgram.HL)) }
 
+internal fun unpacked(capture: String): ByteArray = GZIPInputStream(ByteArrayInputStream(Original.capture(capture))).readBytes()
+
 /** The state of a battle in 1 MB of the running game. */
-internal class Memory(name: String) {
-    val image = Bytes(GZIPInputStream(ByteArrayInputStream(Original.capture("battle/$name.mem.gz"))).readBytes())
+internal class Memory(name: String, folder: String = "battle") {
+    val image = Bytes(unpacked("$folder/$name.mem.gz"))
     private val at = image.at(STATE)
 
     /** Who attacks in the phase the image shows, or attacked in the turn that is about to end. */
@@ -67,7 +73,69 @@ internal class Memory(name: String) {
         intArrayOf(b.u8(22), b.u8(23)), b.u8(24), b.u16(25), b.u8(27),
     )
 
+    val isWinter = image.u8(LEVEL + 0x15) != 0
+    val views: List<View> by lazy { List(2, ::view) }
+
+    val marks: Marks by lazy {
+        val of = at.at(0x3B62)
+        val hexes = state.hexes
+        Marks(hexes.size).also { marks ->
+            for (cell in 0 until hexes.size) for (side in 0..1) for (kind in Marks.Kind.entries) {
+                val bits = of.u8(64 * hexes.row(cell) + hexes.column(cell))
+                marks.set(cell, kind, side, bits shr side and kind.bit != 0)
+            }
+        }
+    }
+
+    val facts: List<BattlePainter.Facts> by lazy {
+        val orders = Orders(state, listOf(null, null))
+        List(2) { side ->
+            val record = at.at(0x4D3B + 23 * side)
+            BattlePainter.Facts(
+                round = at.u16(0x4CBD), code = image.at(LEVEL + 0x0F).let { b -> generateSequence(0) { it + 1 }.map(b::u8).takeWhile { it != 0 }.map { it.toChar() }.joinToString("") },
+                best = at.u16(0x4D33), score = at.u16(0x4D37), isAttacking = side == attacker, hidesDepots = at.u8(0x4CAE) and 8 != 0,
+                income = List(2, orders::income), attacks = record.u8(0x15), limit = record.u8(0x16).takeIf { it < 0xFF },
+            )
+        }
+    }
+
+    private fun view(side: Int) = View(side).apply {
+        val b = at.at(0x4D9A + 0x31 * side)
+        fun place(offset: Int) = b.u16(offset) / 2
+        val inHolder = b.u8(0x17) == 2
+        corner = place(2)
+        column = if (inHolder) b.u16(4) else b.u16(0x0C)
+        row = if (inHolder) b.u16(6) else b.u16(0x0E)
+        putCursor(state.hexes)
+        x = b.u16(0x10)
+        y = b.u16(0x12)
+        mode = View.Mode.entries.first { it.ordinal == b.u8(0x17).let { mode -> if (mode == 7) 6 else mode } }
+        step = STEPS[b.u8(0x18)] ?: View.Step.FREE
+        if (step == View.Step.LIST && b.u8(0x19) == 2) step = View.Step.LIST_SIGNS
+        sign = View.Sign.entries[b.u8(0x1B)]
+        unit = b.u16(0x1E)
+        slot = b.u16(if (step == View.Step.LIST || step == View.Step.LIST_SIGNS) 0x0A else 0x0E)
+        listSlot = b.u16(0x0E)
+        scroll = b.u16(0x20)
+        hasLetGo = b.u8(0x30) != 0
+        if (inHolder) holder = holderAt(b.u16(0x26) * 16 + b.u16(0x24))
+    }
+
+    private fun holderAt(address: Int): Holder = listOf(
+        state.cargos to 0x311E, state.headquarters to 0x38C6, state.depots to 0x38FE, state.factories to 0x3A16,
+    ).firstNotNullOf { (holders, start) -> holders.getOrNull((address - STATE - start).takeIf { it >= 0 }?.div(28) ?: -1) }
+
+    /** The list of what can be built. */
+    val builds: List<Int> get() = generateSequence(0) { it + 1 }.map { at.u8(0x17C7 + it) }.takeWhile { it != 0xFF }.toList()
+
     private companion object {
+        /** What the steps are in the original. */
+        val STEPS = mapOf(
+            0x19 to View.Step.FIRE_IS_DOWN, 0x16 to View.Step.GOAL, 0x17 to View.Step.GOAL_REFUSED, 3 to View.Step.WAY,
+            0x18 to View.Step.WAY_REFUSED, 0x13 to View.Step.TARGET, 0x1A to View.Step.TARGET_REFUSED,
+            0x0A to View.Step.SLOT, 0x0B to View.Step.SLOT_SIGNS, 0x0C to View.Step.LIST,
+        )
+        const val LEVEL = 0x39540 + 0x112
         const val STATE = 0x34730
     }
 }
