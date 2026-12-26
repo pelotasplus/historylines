@@ -68,7 +68,7 @@ internal class Battle(
     /** By how the units stand against each other at first, seen from the player. */
     val music: Sound.Music = state.forces.map { it.units + 1 }.let { (german, french) ->
         val isFrench = settings.isComputer == listOf(true, false)
-        val ratio = 0x100 * (if (isFrench) german else french) / (if (isFrench) french else german)
+        val ratio = 0x100 * (if (isFrench) french else german) / (if (isFrench) german else french)
         Sound.Music(if (ratio > 0x140) "ongame1.adl" else if (ratio < 0xC0) "ongame3.adl" else "ongame2.adl")
     }
 
