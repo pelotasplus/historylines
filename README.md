@@ -4,8 +4,8 @@ This project brings *Historyline 1914-1918* (Blue Byte, 1992) to modern platform
 strategy game of the First World War, on hexes, for two sides on one split screen. It is rebuilt in
 Kotlin from the German DOS version and checked against it, pixel by pixel.
 
-**This is stage 4 of 8: battles can be played**, against the computer or by two players at one keyboard, on
-all 72 maps. There is no sound yet, and nothing can be saved.
+**This is stage 5 of 8: the campaigns can be played** from the first battle to the last, against the computer or
+by two players at one keyboard, and saved. There is no sound yet.
 
 ## What works
 
@@ -18,13 +18,15 @@ all 72 maps. There is no sound yet, and nothing can be saved.
   phase, with the Python model of the reverse engineering
 - The battle: both windows, buildings, transports, overview, information, the fights at the end of a turn. It
   was compared frame by frame with recorded battles of the original, played with the same keys
+- What lies between the battles: the scenes, the orders for a good score, the newspapers, the new units, the
+  list of the best and the next level. It was compared page by page with recordings of the original
+- Saved games, which the DOS game can load, and the other way round
 - The 320x200 screen, scaled as large as the window allows
 
 Only what the original has will be in it: its screen, its rules, its controls.
 
-Missing until later stages: sound and music, the animated fights (F9 changes nothing yet), new units,
-newspapers and scenes between the battles, the next level of a campaign, saving with D, saved games and the
-list of the best. A battle that is over leads back to the menu.
+Missing until later stages: sound and music, the animated fights (F9 changes nothing yet), the intro and the
+extro. After the last level of a campaign the game ends.
 
 ## Controls of the menu
 
@@ -72,14 +74,26 @@ One side moves while the other attacks. When both have ended their phase, F1 end
 | | |
 |---|---|
 | F1 | End of the turn |
+| D, then a digit | Save the game when both sides have ended their phase; Esc gives up |
 | F2, F3 | Music, effects on or off; not heard yet |
 | F4 | Two numbers of the headquarters' radio |
 | F5, F6 | Joystick 1, 2 on or off; there are none here |
 | F7, F8 | Mouse on or off, its speed |
 | Esc, then Y | Back to the menu; fire says no |
 
+In a newspaper, holding Space stops the text and Esc goes on to what follows. No key ends a scene.
+
 The browser build keeps Ctrl or Alt with C, D, F, V and X from the browser, as player 2 holds fire and presses a
 direction. All other combinations stay the browser's.
+
+### Saved games
+
+There are ten, `00.DAT` to `09.DAT`. Load them in the menu under EXTRAS. The lists of the best are `00.HI` to
+`71.HI`, one for each level. The desktop app keeps both in `~/.historyline`, the web build in the browser; there
+the start page saves them to disk and takes them in. A file that is taken in replaces the one with its name.
+
+They are the files of the DOS game. To exchange them, put the `.DAT` files beside its `HL.EXE` and the `.HI`
+files into its folder `MAP`, or take them from there.
 
 ### Bugs of the original, kept
 
@@ -89,9 +103,15 @@ direction. All other combinations stay the browser's.
 - The board of a fight stays in the attacker's half until the turn is over
 - The frame around a long gun or a ship is drawn in the left half, whichever side chose it
 - The signs of player 1 also decide how a hex is drawn again in the half of player 2
+- After a lost battle the newspapers are those of the level before; on the first level there are none
+- What is said after saving is seen on the left for a moment only
 
 ### Different from the original
 
+- A best list that cannot be stored, in a private window for example, is shown but lost without a message
+- A saved game that is damaged is not loaded. The original looks at two bytes only
+- A saved game brings the computer's plans and the ground of its own level. The original takes those of the level
+  chosen in the menu
 - An eleventh depot is not finished. The original writes it over the first factory
 - Where the original reads or writes in the memory before or behind the map, nothing happens
 - Only the letter Y ends a battle after Esc. The original asks for the key at its place on a German keyboard
@@ -103,8 +123,8 @@ direction. All other combinations stay the browser's.
 
 | Platform | Status |
 |----------|--------|
-| Desktop (JVM) | Battles |
-| Web (Wasm) | Battles, not deployed |
+| Desktop (JVM) | Campaigns |
+| Web (Wasm) | Campaigns, not deployed |
 
 ## Getting the game data
 
@@ -114,8 +134,8 @@ into it, and the web build sends nothing anywhere.
 
 | Platform | What is kept |
 |----------|--------------|
-| Desktop | The folder's path, in `~/.historyline/game-folder.txt` |
-| Web | The files, in the browser's IndexedDB, until "Forget the game's files" |
+| Desktop | The folder's path, in `~/.historyline/game-folder.txt`; saved games and lists beside it |
+| Web | The files, in the browser's IndexedDB, until "Forget the game's files"; saved games and lists stay even then |
 
 For development, copy the files into `game-data/`, which git ignores: the desktop app and the
 development server then start without asking.
