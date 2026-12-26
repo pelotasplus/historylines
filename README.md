@@ -4,8 +4,8 @@ This project brings *Historyline 1914-1918* (Blue Byte, 1992) to modern platform
 strategy game of the First World War, on hexes, for two sides on one split screen. It is rebuilt in
 Kotlin from the German DOS version and checked against it, pixel by pixel.
 
-**This is stage 6 of 8: the campaigns can be played** from the first battle to the last, against the computer or
-by two players at one keyboard, and saved, and the fights are shown as animated sequences. There is no sound yet.
+**This is stage 7 of 8: the campaigns can be played** from the first battle to the last, against the computer or
+by two players at one keyboard, and saved, with the animated sequences of the fights, music and sound.
 
 ## What works
 
@@ -22,12 +22,15 @@ by two players at one keyboard, and saved, and the fights are shown as animated 
   list of the best and the next level. It was compared page by page with recordings of the original
 - The sequences of the fights. Every page was compared with the original in recorded fights, and for all kinds of
   units with the Python model
+- Music and sound, as on a PC with both an AdLib and a Sound Blaster: the original's driver and mixer, which make
+  the same writes to the chip and the same bytes for the card as in 17 recordings of the original, and the chip
+  itself, equal to Nuked OPL3 sample by sample
 - Saved games, which the DOS game can load, and the other way round
 - The 320x200 screen, scaled as large as the window allows
 
 Only what the original has will be in it: its screen, its rules, its controls.
 
-Missing until later stages: sound and music, the intro and the extro. After the last level of a campaign the game ends.
+Missing until the last stage: the intro and the extro. After the last level of a campaign the game ends.
 
 ## Controls of the menu
 
@@ -76,7 +79,7 @@ One side moves while the other attacks. When both have ended their phase, F1 end
 |---|---|
 | F1 | End of the turn |
 | D, then a digit | Save the game when both sides have ended their phase; Esc gives up |
-| F2, F3 | Music, effects on or off; not heard yet |
+| F2, F3 | Music, effects on or off. Fights and scenes keep their sounds |
 | F4 | Two numbers of the headquarters' radio |
 | F5, F6 | Joystick 1, 2 on or off; there are none here |
 | F7, F8 | Mouse on or off, its speed |
@@ -90,6 +93,11 @@ In a newspaper, holding Space stops the text and Esc goes on to what follows. No
 
 The browser build keeps Ctrl or Alt with C, D, F, V and X from the browser, as player 2 holds fire and presses a
 direction. All other combinations stay the browser's.
+
+### Sound
+
+A browser lets it start with the first key or click. Without the keyboard the game stands still, and so does its
+sound. If there is no sound device, the game is silent.
 
 ### Saved games
 
@@ -110,12 +118,17 @@ files into its folder `MAP`, or take them from there.
 - The signs of player 1 also decide how a hex is drawn again in the half of player 2
 - When two depots are taken in the turn of a shown fight, the picture goes dark and comes back before the second
 - After a lost battle the newspapers are those of the level before; on the first level there are none
+- When an effect ends, a note of the music that ended meanwhile may be heard again
+- A sample that ends may be followed by a scrap of what was played before it
 - What is said after saving is seen on the left for a moment only
 
 ### Different from the original
 
 - A sequence always takes about 12 seconds, or half of that with every second step: the pace measured in the
   emulator. On a PC of 1992 it depended on the processor and on how much moved in the picture
+- How loud music and samples are against each other was a matter of the sound card. Here the loudest of both are
+  equally loud
+- The music keeps its tempo. On a PC it lost a little time whenever the program was busy
 - A best list that cannot be stored, in a private window for example, is shown but lost without a message
 - A saved game that is damaged is not loaded. The original looks at two bytes only
 - A saved game brings the computer's plans and the ground of its own level. The original takes those of the level
@@ -187,12 +200,15 @@ historyline.captures.dir=...
 ```
 
 With everything in place, each decoded file must have the hash that the Python tools of the reverse
-engineering give for it, and titles, menu and battles must do what the original did in the recordings.
+engineering give for it, and titles, menu, battles and sound must do what the original did in the recordings.
 
 ## Credits
 
 - **[Spice86](https://github.com/OpenRakis/Spice86)** - a PC emulator built for reverse engineering,
   which ran the DOS game while it was taken apart and recorded what this one is checked against.
+
+- **[Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3)** - the emulator of the AdLib's chip that this one's own
+  is measured by. The chip's code comes from the remake of *Ugh!* by the same author.
 
 And, of course, **Blue Byte**, who made the game in 1992.
 
