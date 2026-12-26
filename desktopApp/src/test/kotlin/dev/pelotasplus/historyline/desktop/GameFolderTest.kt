@@ -1,5 +1,6 @@
 package dev.pelotasplus.historyline.desktop
 
+import androidx.compose.ui.geometry.Size
 import dev.pelotasplus.historyline.audio.SoundOrder
 import dev.pelotasplus.historyline.data.ImportException
 import dev.pelotasplus.historyline.flow.MemoryStorage
@@ -164,4 +165,7 @@ class GameFolderTest {
         assertEquals("x", dataDirArg(arrayOf("--data-dir=x")))
         assertFailsWith<IllegalArgumentException> { dataDirArg(arrayOf("--data-dir")) }
     }
+
+    @Test
+    fun theWindowHasAnIcon() = assertEquals(Size(512f, 512f), windowIcon().intrinsicSize)
 }

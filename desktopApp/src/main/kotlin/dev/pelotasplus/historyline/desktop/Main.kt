@@ -1,6 +1,8 @@
 package dev.pelotasplus.historyline.desktop
 
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.decodeToImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -19,14 +21,17 @@ fun main(args: Array<String>) {
     val own = File(System.getProperty("user.home"), ".historyline")
     val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, File(own, "game-folder.txt"), DesktopStorage(own), ::askForFolder)
     application {
+        val icon = remember { windowIcon() }
         val start = remember { Start(source, ::exitApplication) }
         fun close() {
             start.close()
             exitApplication()
         }
-        Window(::close, rememberWindowState(size = DpSize(960.dp, 748.dp)), title = TITLE) { App(start) }
+        Window(::close, rememberWindowState(size = DpSize(960.dp, 748.dp)), title = TITLE, icon = icon) { App(start) }
     }
 }
+
+internal fun windowIcon() = BitmapPainter(object {}.javaClass.getResourceAsStream("/icon.png")!!.use { it.readAllBytes() }.decodeToImageBitmap())
 
 /** `--data-dir PATH` or `--data-dir=PATH`. */
 internal fun dataDirArg(args: Array<String>): String? {
