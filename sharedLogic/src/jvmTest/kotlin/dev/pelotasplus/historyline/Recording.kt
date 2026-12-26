@@ -101,6 +101,7 @@ class Recording private constructor(private val rows: List<List<String>>, privat
                     is Sound.Effect -> "effect ${sound.number}"
                     is Sound.InFilm -> "effect ${sound.number}"
                     is Sound.Music -> "music ${sound.file}"
+                    is Sound.InFight, is Sound.StopChannel -> error("no battle was recorded here")
                     Sound.Stop -> "stop"
                 }
             }

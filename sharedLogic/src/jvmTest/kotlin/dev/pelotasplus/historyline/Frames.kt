@@ -115,6 +115,8 @@ internal class Frames private constructor(private val name: String, private val 
         is Sound.Effect -> listOf("effect", "$number")
         is Sound.InFilm -> listOf("effect", "$number")
         is Sound.Music -> listOf("music", file)
+        is Sound.InFight -> listOf("part", "$channel", "$volume", "$times")
+        is Sound.StopChannel -> listOf("silence", "$channel")
         Sound.Stop -> listOf("stop")
     }
 

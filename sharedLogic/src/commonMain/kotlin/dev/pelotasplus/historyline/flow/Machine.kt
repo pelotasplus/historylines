@@ -21,6 +21,10 @@ sealed interface Sound {
 
     /** A sound of a film's own library. */
     data class InFilm(val number: Int, val times: Int, val volume: Int) : Sound
+
+    /** An effect of a battle sequence, see SequenceParts.effects; [volume] up to 255. */
+    data class InFight(val channel: Int, val effect: Int, val volume: Int, val times: Int) : Sound
+    data class StopChannel(val channel: Int) : Sound
     data object Stop : Sound
 }
 
