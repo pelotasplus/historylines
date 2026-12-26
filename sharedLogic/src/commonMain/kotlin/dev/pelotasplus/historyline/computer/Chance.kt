@@ -22,9 +22,14 @@ class Chance(a: Int, b: Int, w: Int = 0) {
 
     fun between(low: Int, high: Int): Int = low + abs(next().toShort().toInt()) % (high - low + 1)
 
+    /** The third word stays. */
+    fun seedFromClock(ticks: Int) {
+        a = (ticks shr 8 and 0xFFFF) or (ticks ushr 24)
+        b = (ticks and 0xFFFF) xor (ticks ushr 16)
+    }
+
     companion object {
         /** [ticks]: the counter of the BIOS, 18.2 a second since midnight. */
-        fun fromClock(ticks: Int) =
-            Chance((ticks shr 8 and 0xFFFF) or (ticks ushr 24), (ticks and 0xFFFF) xor (ticks ushr 16))
+        fun fromClock(ticks: Int) = Chance(0, 0).apply { seedFromClock(ticks) }
     }
 }

@@ -2,7 +2,10 @@ package dev.pelotasplus.historyline.rules
 
 import dev.pelotasplus.historyline.data.UnitType
 
-internal class Fight(val attacker: Int, val defender: Int, val menBefore: Pair<Int, Int>, val menAfter: Pair<Int, Int>) {
+/** [target]: the cell that was attacked, which may hold the rear of a long unit. */
+internal class Fight(
+    val attacker: Int, val defender: Int, val menBefore: Pair<Int, Int>, val menAfter: Pair<Int, Int>, val target: Int, val isNear: Boolean,
+) {
     fun hasFallen(unit: Int) = (if (unit == attacker) menAfter.first else menAfter.second) == 0
 }
 
@@ -67,8 +70,9 @@ private class TurnEnd(private val state: BattleState, private val waiting: Int) 
         }
         // the original gives rows for columns
         val distance = Hexes.distance(hexes.row(start), hexes.column(start), hexes.row(target), hexes.column(target))
+        val isNear = target in hexes.neighbours(start)
         val before = mine.strength to theirs.strength
-        val left = fight(mine, theirs, distance, target in hexes.neighbours(start), state.support(index, other, waiting))
+        val left = fight(mine, theirs, distance, isNear, state.support(index, other, waiting))
         me.setStrength(left.first)
         them.setStrength(left.second)
         if (left.first == 0) fall(index)
@@ -79,7 +83,7 @@ private class TurnEnd(private val state: BattleState, private val waiting: Int) 
         if (them.isCarrier) damageCargo(them, lostThem)
         me.learn(left.second == 0, lostThem, them)
         them.learn(left.first == 0, lostMe, me)
-        return Fight(index, other, before, left)
+        return Fight(index, other, before, left, target, isNear)
     }
 
     private fun BattleUnit.setStrength(left: Int) {
