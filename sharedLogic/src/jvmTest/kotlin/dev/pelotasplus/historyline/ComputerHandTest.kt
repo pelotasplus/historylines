@@ -17,6 +17,7 @@ internal object NoInput : BattleInput {
     override fun pad(player: Int) = Controls.Record()
     override fun takeKey() = 0
     override fun answer() = null
+    override fun digit() = null
     override fun takePress() = false
     override fun forgetFire() = Unit
     override fun takeLoss() = false

@@ -4,58 +4,56 @@ import dev.pelotasplus.historyline.computer.Chance
 import dev.pelotasplus.historyline.computer.Role
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.render.MenuPainter
+import dev.pelotasplus.historyline.rules.Result
 
 /**
- * The whole program. [saved] gives a file that the game has written, such as "00.hi" or "07.dat"; [clock] the counter of the
- * BIOS, 18.2 a second since midnight: a computer builds by chance.
+ * The whole program. [clock] gives the counter of the BIOS, 18.2 a second since midnight: a computer builds by chance.
  */
-fun game(files: GameFiles, clock: () -> Int = { 0 }, saved: (String) -> ByteArray? = { null }): Machine {
+fun game(files: GameFiles, clock: () -> Int = { 0 }, storage: Storage = MemoryStorage()): Machine {
     val painter = MenuPainter(files)
-    val menu = Menu(painter, saved)
+    val films = Films(files)
+    val papers = Papers(files, films)
+    var roles: List<Role>? = null
+    val menu = Menu(painter, storage) { save, settings -> loaded(files, save, settings, Chance.fromClock(clock()), roles) }
     return Machine(files) {
         titles(files)
-        var roles: List<Role>? = null
+        var record: Record? = null
         while (true) {
-            when (val chosen = with(menu) { choose() }) {
-                is Chosen.Battle -> roles = battle(files, chosen.settings, Chance.fromClock(clock()), roles).roles
-                is Chosen.Saved -> notYet(painter, listOf("[SPIELSTAND]".encodeToByteArray()))
+            val chosen = with(menu) { choose(record) }
+            val battle = when (chosen) {
+                is Chosen.Battle -> Battle(files, chosen.settings, Chance.fromClock(clock()), roles, best = chosen.best)
+                is Chosen.Saved -> chosen.loaded.battle
                 Chosen.ToDos -> break
             }
+            roles = battle.roles
+            flip()
+            if (chosen is Chosen.Battle) newUnits(files, painter, battle.settings.level)
+            val results = play(files, battle, storage, (chosen as? Chosen.Saved)?.loaded)
+            val outcome = with(battle) { Outcome(settings.level, round, score, settings.isComputer, results) }
+            val after = afterBattle(films, papers, painter.levels, outcome, storage, battle.memories.chance.next())
+            if (after.isEnd) break
+            menu.level = after.level
+            record = after.record
         }
     }
 }
 
-/** From the first page until the battle is won, lost or given up. */
-internal suspend fun Scene.battle(files: GameFiles, settings: BattleSettings, chance: Chance, lastRoles: List<Role>? = null): Battle {
-    val battle = Battle(files, settings, chance, lastRoles)
-    val loop = BattleLoop(this, files, battle, controls)
+/** From the first page until the battle is won, lost or given up; then there are no results. */
+internal suspend fun Scene.play(files: GameFiles, battle: Battle, storage: Storage = MemoryStorage(), loaded: Loaded? = null): List<Result>? {
+    val loop = BattleLoop(this, files, battle, controls, storage)
     isPointerShown = false
     controls.clear()
     with(loop) {
-        begin()
-        this@battle.palette = loop.palette
+        if (loaded != null) begin(loaded) else begin()
+        this@play.palette = loop.palette
         flip()
         fadeIn()
-        play(battle.music)
+        if (hasMusic) play(battle.music)
         play()
         if (hasMusic) stopMusic()
-        this@battle.palette = loop.palette
+        this@play.palette = loop.palette
     }
     fadeOut()
     controls.mouse(null, 0)
-    return battle
-}
-
-/** In place of a saved game, until there is one. */
-private suspend fun Scene.notYet(painter: MenuPainter, texts: List<ByteArray>) {
-    painter.ground(page, MenuPainter.Ground.MENU)
-    painter.writeInTheMiddle(page, 6, "[PULSE]".encodeToByteArray())
-    for ((text, y) in texts.zip(listOf(0x37, 0x50, 0x69))) painter.writeInTheMiddle(page, y, text)
-    painter.writeInTheMiddle(page, 0x82, "[NOCH NICHT SPIELBAR]".encodeToByteArray())
-    isPointerShown = true
-    flip()
-    fadeIn()
-    waitForInput(isNew = true)
-    fadeOut()
-    isPointerShown = false
+    return loop.results
 }

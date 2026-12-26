@@ -54,7 +54,7 @@ class Start(private val source: GameSource, private val onLeave: () -> Unit = {}
     }
 
     private fun playing(files: GameFiles): Page = try {
-        Page.Playing(files, game(files, ::biosClock))
+        Page.Playing(files, game(files, ::biosClock, source.storage))
     } catch (e: ImportException) {
         Page.Ask(e.message)
     }

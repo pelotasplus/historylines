@@ -20,11 +20,14 @@ import org.w3c.xhr.XMLHttpRequestResponseType
 /** The folder is read in the browser and sent nowhere. */
 internal class BrowserSource : GameSource {
     override val forget = BrowserFiles::clear
+    override val storage = BrowserStorage()
 
     /** Browsers allow no sound before the player's first click. */
     override val waitsForPlayer = true
 
-    override fun find(onFound: (Found) -> Unit) = BrowserFiles.load { archive ->
+    override fun find(onFound: (Found) -> Unit) = storage.open { findGame(onFound) }
+
+    private fun findGame(onFound: (Found) -> Unit) = BrowserFiles.load { archive ->
         val kept = archive?.let { opened { GameFiles.fromArchive(it) } }
         when {
             kept is Found.Game -> onFound(kept)

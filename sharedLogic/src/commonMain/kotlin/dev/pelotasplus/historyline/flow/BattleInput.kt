@@ -10,6 +10,9 @@ internal interface BattleInput {
     /** To the question whether to end the battle; null as long as there is none. */
     fun answer(): Boolean?
 
+    /** To the question for the number of a saved game: 0 to 9, or -1 to go back; null as long as there is none. */
+    fun digit(): Int?
+
     /** Whether fire or a key was pressed; it stays so until somebody takes it. */
     val isPressed: Boolean
     fun takePress(): Boolean

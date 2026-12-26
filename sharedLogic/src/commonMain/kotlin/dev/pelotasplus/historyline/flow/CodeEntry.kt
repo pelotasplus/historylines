@@ -2,6 +2,7 @@ package dev.pelotasplus.historyline.flow
 
 import dev.pelotasplus.historyline.data.Point
 import dev.pelotasplus.historyline.render.MenuPainter
+import dev.pelotasplus.historyline.render.MenuPainter.Ground
 
 internal const val CODE_LENGTH = 5
 internal const val ESCAPE = 0x01
@@ -11,19 +12,22 @@ private const val END: Byte = 0
 private const val HEIGHT = 0x18
 private const val BLINK = 15
 
+/** A code is typed over [code] in the text at [at], and returned. */
+internal suspend fun Scene.enterCode(painter: MenuPainter, at: Point, code: String): String =
+    enterText(painter, Ground.MENU, at, painter.codeText(code).copyOf(MenuPainter.CODE_AT + CODE_LENGTH + 2), MenuPainter.CODE_AT).decodeToString()
+
 /**
- * A code is typed over [code] in the text at [at], and returned. A letter typed while the cursor is on is drawn over it
- * and leaves a rest behind, as in the original (menu_entry).
+ * Up to five letters are typed over [text] from its place [first] on. The five bytes there are returned, and have the
+ * cursor behind a short word. A letter typed while the cursor is on is drawn over it and leaves a rest behind, as in
+ * the original (menu_entry).
  */
-internal suspend fun Scene.enterCode(painter: MenuPainter, at: Point, code: String): String {
-    val first = MenuPainter.CODE_AT
-    val text = painter.codeText(code).copyOf(first + CODE_LENGTH + 2)
+internal suspend fun Scene.enterText(painter: MenuPainter, ground: Ground, at: Point, text: ByteArray, first: Int): ByteArray {
     var place = first
     var isCursorHidden = true
     var turns = 0
 
     fun shown() = text.copyOf(text.indexOf(END))
-    fun clear() = painter.ground(page, MenuPainter.Ground.MENU, at.x, at.y - 2, painter.width(shown()), HEIGHT)
+    fun clear() = painter.ground(page, ground, at.x, at.y - 2, painter.width(shown()), HEIGHT)
     fun write() = painter.write(page, at.x, at.y, shown())
     fun endHere(hasCursor: Boolean) {
         if (hasCursor) text[place] = CURSOR
@@ -65,5 +69,5 @@ internal suspend fun Scene.enterCode(painter: MenuPainter, at: Point, code: Stri
     }
     play(Sound.Effect(CHOSEN))
     controls.isTyping = false
-    return text.decodeToString(first, first + CODE_LENGTH)
+    return text.copyOfRange(first, first + CODE_LENGTH)
 }

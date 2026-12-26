@@ -11,7 +11,7 @@ import dev.pelotasplus.historyline.rules.Result
 import dev.pelotasplus.historyline.rules.has
 
 /** The end of a turn as the players see it, see THE END OF A TURN in historyline.chani. */
-internal class TurnShow(private val desk: Desk, private val input: BattleInput, private val colours: Palette) {
+internal class TurnShow(private val desk: Desk, private val input: BattleInput, private val colours: Palette, private val films: Films) {
     private val battle = desk.battle
     private val state = desk.state
     private val hexes = state.hexes
@@ -54,6 +54,7 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
                 for (side in 0..1) painter.emptyLine(side)
                 capture(event.cell, waiting)
                 if (!hasFought) fromBlack()
+                with(films) { show(if (mover == 0) Film.DEPOT_LEFT else Film.DEPOT_RIGHT) }
             }
             Event.Captured -> pause(50)
             is Event.Over -> results = event.result.results

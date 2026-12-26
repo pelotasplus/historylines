@@ -123,6 +123,12 @@ internal class Controls(keyTables: Bytes) : BattleInput {
         else -> null
     }
 
+    override fun digit(): Int? = when (val scan = takeKey()) {
+        1 -> -1
+        in 2..0x0B -> (scan - 1) % 10
+        else -> null
+    }
+
     override val isPressed get() = key != null || players.any { it.fire }
     override fun takePress(): Boolean = isPressed.also { if (it) clear() }
 

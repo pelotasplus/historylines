@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline.ui
 
 import dev.pelotasplus.historyline.data.GameFiles
+import dev.pelotasplus.historyline.flow.Storage
 
 sealed interface Found {
     data object Nothing : Found
@@ -21,4 +22,7 @@ interface GameSource {
 
     /** The start page is shown even when the files are there. */
     val waitsForPlayer: Boolean
+
+    /** What the game has written before is there once [find] has called back. */
+    val storage: Storage
 }

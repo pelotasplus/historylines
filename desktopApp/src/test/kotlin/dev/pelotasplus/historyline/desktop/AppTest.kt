@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.use
 import dev.pelotasplus.historyline.flow.Machine
 import dev.pelotasplus.historyline.flow.game
+import dev.pelotasplus.historyline.flow.MemoryStorage
+import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.ui.App
 import dev.pelotasplus.historyline.ui.GameSource
 import dev.pelotasplus.historyline.ui.Keyboard
@@ -26,6 +28,7 @@ import dev.pelotasplus.historyline.ui.Start
 import org.jetbrains.skia.Bitmap
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.nio.file.Files
 import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -46,8 +49,8 @@ class AppTest {
     private var time = 0L
     private var hasLeft = 0
 
-    private fun start(waits: Boolean = false): Start {
-        val source = DesktopSource(folder.path, folder, File("unused"), { null }) { work, done -> done(work()) }
+    private fun start(waits: Boolean = false, storage: Storage = MemoryStorage()): Start {
+        val source = DesktopSource(folder.path, folder, File("unused"), storage, { null }) { work, done -> done(work()) }
         val waiting = object : GameSource by source {
             override val waitsForPlayer = waits
         }
@@ -68,11 +71,11 @@ class AppTest {
 
     private fun ImageComposeScene.wait(seconds: Double) = repeat((seconds * 60).toInt()) { frame() }
 
-    private fun ImageComposeScene.key(key: Key, isDown: Boolean) =
-        sendKeyEvent(KeyEvent(key, if (isDown) KeyEventType.KeyDown else KeyEventType.KeyUp))
+    private fun ImageComposeScene.key(key: Key, isDown: Boolean, letter: Char? = null) =
+        sendKeyEvent(KeyEvent(key, if (isDown) KeyEventType.KeyDown else KeyEventType.KeyUp, letter?.code ?: 0))
 
-    private fun ImageComposeScene.press(key: Key) {
-        key(key, true)
+    private fun ImageComposeScene.press(key: Key, letter: Char? = null) {
+        key(key, true, letter)
         wait(0.2)
         key(key, false)
         wait(0.3)
@@ -240,6 +243,26 @@ class AppTest {
         wait(2.0)
         assertShows("boot/logo.idx", it.machine)
         assertEquals(0, hasLeft)
+    }
+
+    @Test
+    fun aBattleIsLoadedAndSavedInTheOwnFolder() {
+        val own = File(Files.createTempDirectory("historyline").toFile(), "new")
+        val save = File(captures, "battle/save-00.dat")
+        app(start = start(storage = DesktopStorage(own))) {
+            own.mkdir()
+            save.copyTo(File(own, "05.dat"))
+            toTheMenu()
+            for (key in listOf(Key.DirectionUp, Key.DirectionUp, Key.Spacebar, Key.DirectionDown, Key.Spacebar)) press(key)
+            press(Key.Five, '5')
+            wait(3.0)
+            press(Key.D)
+            press(Key.Six, '6')
+            wait(0.5)
+            assertEquals(setOf("05.dat", "06.DAT"), own.list()!!.toSet())
+            assertEquals(save.length(), File(own, "06.DAT").length())
+        }
+        own.parentFile.deleteRecursively()
     }
 
     @Test

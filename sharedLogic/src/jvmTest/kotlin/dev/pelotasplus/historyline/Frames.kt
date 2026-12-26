@@ -8,6 +8,7 @@ import dev.pelotasplus.historyline.flow.BattleSettings
 import dev.pelotasplus.historyline.flow.Controls
 import dev.pelotasplus.historyline.flow.Machine
 import dev.pelotasplus.historyline.flow.Sound
+import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.render.Framebuffer
 import java.security.MessageDigest
 
@@ -17,7 +18,10 @@ internal class Frames private constructor(private val name: String, private val 
 
     private val first = Memory("$name-first", "frames")
     private val inputs = rows.filter { it[0] in INPUTS }
-    private val shown = rows.filter { it[0] in SHOWN }
+    private val shown = rows.flatMapIndexed { n, row ->
+        val isWithoutItsFilm = row[0] == "scene" && rows[n + 1][0] != "music"
+        if (isWithoutItsFilm) List(ROWS_OF_THE_DEPOT) { listOf(ANYTHING) } else listOf(row).filter { it[0] in SHOWN }
+    }
 
     fun row(kind: String, n: Int): Int = rows.indices.filter { rows[it][0] == kind }[n]
     fun isPressed(row: Int) = "ff" in rows[row][2].take(10)
@@ -39,6 +43,7 @@ internal class Frames private constructor(private val name: String, private val 
 
         override fun takeKey() = row?.takeIf { it[0] == "pad" }?.get(3)?.toInt() ?: 0
         override fun answer() = take("answer")?.let { it[1] == "yes" }
+        override fun digit() = take("digit")?.let { it[1].toInt() }
         override fun takePress() = take("pressed") != null
         override fun forgetFire() = Unit
         override fun takeLoss() = false
@@ -62,7 +67,7 @@ internal class Frames private constructor(private val name: String, private val 
         val machine = Machine(Original.files) {
             loop = BattleLoop(this, Original.files, battle, input)
             with(loop) {
-                begin(first.views.map { it.place })
+                begin(first.views.map { it.place }, first.views.map { it.sign }.takeIf { first.views.all { it.mode == View.Mode.ENDED } })
                 firstPage = page.pixels.copyOf()
                 play()
             }
@@ -81,12 +86,14 @@ internal class Frames private constructor(private val name: String, private val 
                 for (sound in machine.step(emptyList())) {
                     if (at == shown.size) break
                     val theirs = shown[at++]
+                    if (theirs[0] == ANYTHING) continue
                     val ours = sound.row()
                     if (theirs.take(ours.size) != ours) return fail("$ours, but the original has $theirs")
                 }
                 if (machine.flips == flips || at == shown.size) return@repeat
                 pages += it
                 val theirs = shown[at++]
+                if (theirs[0] == ANYTHING) return@repeat
                 if (theirs[0] != "frame") return fail("a page, but the original has $theirs")
                 val wrong = Part.entries.filter { it.hash(machine.page) != theirs[3 + it.ordinal] }
                 if (wrong.isNotEmpty()) {
@@ -115,8 +122,12 @@ internal class Frames private constructor(private val name: String, private val 
         ours.indices.filter { ours[it] != theirs[it] }.take(5).map { Triple(it % 320, it / 320, "${ours[it]} for ${theirs[it]}") }.takeIf { it.isNotEmpty() }?.toString()
 
     private companion object {
-        val INPUTS = setOf("pad", "answer", "pressed")
+        val INPUTS = setOf("pad", "answer", "pressed", "digit")
         val SHOWN = setOf("frame", "effect", "music", "stop")
+        const val ANYTHING = "anything"
+
+        /** Music, 18 pages and its end. */
+        const val ROWS_OF_THE_DEPOT = 20
         const val CYCLES_A_RETRACE = 141_645.0
         const val MOST_STEPS = 40_000
     }

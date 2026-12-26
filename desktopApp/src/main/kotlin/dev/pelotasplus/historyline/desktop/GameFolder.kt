@@ -2,6 +2,7 @@ package dev.pelotasplus.historyline.desktop
 
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
 import java.io.File
@@ -45,6 +46,7 @@ internal class DesktopSource(
     private val argument: String?,
     private val default: File,
     private val settings: File,
+    override val storage: Storage,
     private val ask: () -> File?,
     private val run: (work: () -> Found, done: (Found) -> Unit) -> Unit = ::inBackground,
 ) : GameSource {

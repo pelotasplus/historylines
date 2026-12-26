@@ -1,11 +1,16 @@
 package dev.pelotasplus.historyline
 
+import dev.pelotasplus.historyline.computer.Chance
+import dev.pelotasplus.historyline.data.Best
 import dev.pelotasplus.historyline.data.bestList
+import dev.pelotasplus.historyline.data.toBytes
 import dev.pelotasplus.historyline.flow.Chosen
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.flow.Menu
 import dev.pelotasplus.historyline.flow.Sound
+import dev.pelotasplus.historyline.flow.loaded
 import dev.pelotasplus.historyline.render.Framebuffer
 import dev.pelotasplus.historyline.render.MenuPainter
 import kotlin.test.Test
@@ -19,7 +24,9 @@ import kotlin.test.assertTrue
 /** The menu without the titles, driven by a player. */
 internal class MenuPlayer(saved: Map<String, ByteArray> = emptyMap()) {
     val painter = MenuPainter(Original.files)
-    val menu = Menu(painter, saved::get)
+    val menu = Menu(painter, MemoryStorage().apply { for ((name, file) in saved) write(name, file) {} }) { save, settings ->
+        loaded(Original.files, save, settings, Chance(1, 281))
+    }
     var chosen: Chosen? = null
     val sounds = mutableListOf<Sound>()
     val machine = Machine(Original.files) { chosen = with(menu) { choose() } }
@@ -159,11 +166,21 @@ class MenuTest {
 
     @Test
     fun aSavedGame() {
-        val player = MenuPlayer(mapOf("07.dat" to ByteArray(1)))
+        val player = MenuPlayer(mapOf("07.dat" to Original.capture("battle/save-00.dat")))
         player.askForAGame()
         player.type("7")
         player.wait(150)
-        assertEquals(7, assertIs<Chosen.Saved>(player.chosen).number)
+        assertEquals(0, assertIs<Chosen.Saved>(player.chosen).loaded.battle.settings.level)
+    }
+
+    @Test
+    fun aDamagedGameIsNotThere() {
+        val player = MenuPlayer(mapOf("07.dat" to Original.capture("battle/save-00.dat").copyOf(35_000)))
+        player.askForAGame()
+        player.type("7")
+        player.shown { noSuchGame(it) }
+        assertEquals(0xFC, player.machine.brightness)
+        assertNull(player.chosen)
     }
 
     @Test
@@ -307,6 +324,19 @@ class MenuTest {
         assertNull(player.chosen)
     }
 
+    /** The original has the list of level 0 at hand when France is chosen, and does not read the one of level 24. */
+    @Test
+    fun theBattleKnowsTheBestScore() {
+        fun list(vararg scores: Int) = scores.map { Best(it, ByteArray(6)) }.toBytes()
+        for ((x, best) in listOf(0x52 to 70, 0xEB to 70)) {
+            val player = MenuPlayer(mapOf("00.HI" to list(5, 70, 9, 1), "24.HI" to list(8, 8, 8, 8)))
+            player.press(SPACE)
+            player.clickAt(x, 0x58)
+            player.wait(300)
+            assertEquals(best, assertIs<Chosen.Battle>(player.chosen).best)
+        }
+    }
+
     /** 100 retraces in the recording of the original. */
     @Test
     fun theCountryStaysForAWhile() {
@@ -340,7 +370,7 @@ class MenuTest {
 
     @Test
     fun aSavedGameFadesOutOnce() {
-        val player = MenuPlayer(mapOf("07.dat" to ByteArray(1)))
+        val player = MenuPlayer(mapOf("07.dat" to Original.capture("battle/save-00.dat")))
         player.askForAGame()
         player.machine.step(listOf(Input.KeyDown(8, '7'), Input.KeyUp(8)))
         val brightness = List(300) { player.machine.step(emptyList()); player.machine.brightness }

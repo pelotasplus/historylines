@@ -1,5 +1,6 @@
 package dev.pelotasplus.historyline.ui
 
+import dev.pelotasplus.historyline.flow.MemoryStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -22,6 +23,7 @@ class StartTest {
 
         override val forget = null
         override val waitsForPlayer = false
+        override val storage = MemoryStorage()
     }
 
     private fun Start.problem() = assertIs<Start.Page.Ask>(page).problem

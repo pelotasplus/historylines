@@ -15,7 +15,13 @@ import dev.pelotasplus.historyline.rules.has
 import dev.pelotasplus.historyline.rules.sameSide
 
 /** A battle as the original's main loop plays it, frame by frame, see THE MAIN LOOP in historyline.chani. */
-internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Battle, private val input: BattleInput) {
+internal class BattleLoop(
+    scene: Scene,
+    private val files: GameFiles,
+    private val battle: Battle,
+    private val input: BattleInput,
+    private val storage: Storage = MemoryStorage(),
+) {
     private val art = BattleArt(files, battle.isWinter)
     private val desk = Desk(scene, art, battle)
     val views = desk.views
@@ -26,10 +32,10 @@ internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Ba
     val palette = Palette(files.read("0${battle.settings.palette}.pal"))
     private val map = MapHand(desk)
     private val holders = HolderHand(desk)
-    private val turn = TurnShow(desk, input, palette)
+    private val turn = TurnShow(desk, input, palette, Films(files))
     val hasMusic get() = desk.hasMusic
     private val pads = List(2) { Pad() }
-    private val computers = List(2) { side -> if (battle.settings.isComputer[side]) ComputerHand(desk, holders, views[side]) else null }
+    private var computers = computers(haveEnded = false)
 
     /** The player waits for the end of the computer's thoughts. */
     private var thinksAlone = false
@@ -37,7 +43,8 @@ internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Ba
     /** What lies under the cursors of the overviews. */
     private val under = arrayOfNulls<ByteArray>(2)
     private var key = 0
-    private var results: List<Result>? = null
+    var results: List<Result>? = null
+        private set
     private var isOver = false
     private var frameTicks = FRAME
     private var hasMouse = true
@@ -47,14 +54,27 @@ internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Ba
 
     private enum class Sequences(val text: Int) { ALL(0x72), SOME(0x71), NONE(0x70) }
 
-    /** The first page. */
-    fun begin(places: List<View.Place>? = null) {
+    private fun computers(haveEnded: Boolean) =
+        List(2) { side -> if (battle.settings.isComputer[side]) ComputerHand(desk, holders, views[side], haveEnded) else null }
+
+    /** The first page of a saved battle. */
+    fun begin(loaded: Loaded) {
+        desk.hasMusic = loaded.hasMusic
+        desk.hasEffects = loaded.hasEffects
+        for (cell in 0 until state.hexes.size) desk.marks.setByte(cell, loaded.marks.byte(cell))
+        begin(loaded.places, loaded.signs)
+    }
+
+    /** The first page. With [signs] both sides have ended the phase. */
+    fun begin(places: List<View.Place>? = null, signs: List<Sign>? = null) {
+        computers = computers(haveEnded = signs != null)
         page.show(art.screen)
         for (view in views) {
             if (places == null) view.center(state.hexes, state.headquarters[view.side].cell + state.hexes.width)
             else view.goTo(places[view.side], state.hexes)
             desk.window(view)
             painter.emptyLine(view.side)
+            if (signs != null) view.set(Mode.ENDED, sign = signs[view.side])
         }
         input.mouse(battle.settings.mouseSide, FIRST_MOUSE_WAY)
     }
@@ -291,9 +311,41 @@ internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Ba
             if (results != null) views.forEach { it.mode = Mode.OVER }
         } else {
             frameTicks = FRAME
-            desk.say(0, 0x52)
-            desk.say(1, 0x3F)
+            if (key == D) save()
+            else {
+                desk.say(0, 0x52)
+                desk.say(1, 0x3F)
+            }
         }
+    }
+
+    private suspend fun Scene.save() {
+        val left = views[0]
+        desk.window(left)
+        painter.dim(left)
+        painter.text(0x24, 0x24, 0x1E, art.first)
+        painter.text(0x20, 0x42, 0x1D, art.first)
+        painter.text(0x2E, 0x88, 0x1C, art.first)
+        flip()
+        var number = input.digit()
+        while (number == null) {
+            retraces(1)
+            number = input.digit()
+        }
+        var text = 0x5A
+        if (number >= 0) {
+            val save = saved(files, battle, views.map { it.place }, views.map { it.sign }, desk.marks, desk.hasMusic, desk.hasEffects)
+            val isDone = write(storage, saveName(number), save.bytes)
+            desk.window(left)
+            flip()
+            text = if (isDone) 0x5B else 0x5C
+        }
+        desk.say(0, text)
+        desk.clearLine(0, 5)
+        desk.blockKeys(4)
+        desk.window(left)
+        flip()
+        key = 0
     }
 
     /** Shown and waited for in the part of each side. */
@@ -315,6 +367,7 @@ internal class BattleLoop(scene: Scene, files: GameFiles, private val battle: Ba
         const val FIRST_MOUSE_WAY = 10
         val MOUSE_WAYS = listOf(50, 10, 3)
         const val ESCAPE = 1
+        const val D = 0x20
         const val F1 = 0x3B
         const val F2 = 0x3C
         const val F3 = 0x3D

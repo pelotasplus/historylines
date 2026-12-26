@@ -117,9 +117,9 @@ internal class Desk(private val scene: Scene, val art: BattleArt, val battle: Ba
         timers.start(Timers.Kind.REFUSAL, 4)
     }
 
-    fun blockKeys() {
+    fun blockKeys(frames: Int = 10) {
         areKeysBlocked = true
-        timers.start(Timers.Kind.KEYS, 10)
+        timers.start(Timers.Kind.KEYS, frames)
     }
 
     fun begin(walk: Orders.Walk) {

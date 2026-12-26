@@ -2,8 +2,10 @@ package dev.pelotasplus.historyline
 
 import dev.pelotasplus.historyline.computer.Chance
 import dev.pelotasplus.historyline.flow.Input
+import dev.pelotasplus.historyline.flow.Battle
 import dev.pelotasplus.historyline.flow.Machine
-import dev.pelotasplus.historyline.flow.battle
+import dev.pelotasplus.historyline.flow.play
+import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.flow.game
 import dev.pelotasplus.historyline.render.Framebuffer
 import dev.pelotasplus.historyline.render.MenuPainter
@@ -59,10 +61,10 @@ class GameTest {
             step(when (n) { 100 -> listOf(Input.KeyDown(DOWN)); 200 -> listOf(Input.KeyUp(DOWN), Input.KeyDown(SPACE)); else -> emptyList() })
             shown.pixels.contentHashCode() to colours.contentHashCode()
         }
-        val once = Machine(Original.files) { battle(Original.files, second, Chance(1, 281)) }.play()
+        val once = Machine(Original.files) { play(Original.files, Battle(Original.files, second, Chance(1, 281))) }.play()
         val twice = Machine(Original.files) {
-            battle(Original.files, settings(1, listOf(false, true)), Chance(5, 7))
-            battle(Original.files, second, Chance(1, 281))
+            play(Original.files, Battle(Original.files, settings(1, listOf(false, true)), Chance(5, 7)))
+            play(Original.files, Battle(Original.files, second, Chance(1, 281)))
         }
         repeat(500) { twice.step(if (it == 300) listOf(Input.KeyDown(DOWN)) else if (it == 400) listOf(Input.KeyUp(DOWN)) else emptyList()) }
         val flips = twice.flips
@@ -76,7 +78,7 @@ class GameTest {
     /** 4 ticks a frame. */
     @Test
     fun machineTime() {
-        val battle = Machine(Original.files) { battle(Original.files, settings(0, listOf(false, false)), Chance(1, 281)) }
+        val battle = Machine(Original.files) { play(Original.files, Battle(Original.files, settings(0, listOf(false, false)), Chance(1, 281))) }
         repeat(200) { battle.step(emptyList()) }
         val flips = battle.flips
         var steps = 0
@@ -96,7 +98,7 @@ class GameTest {
         showsPage(2, 4, changed)
         press(ESCAPE, SPACE)
         press(SPACE, wait = 300)
-        val battle = Machine(Original.files) { battle(Original.files, settings(0, listOf(false, false)), Chance(1, 281)) }
+        val battle = Machine(Original.files) { play(Original.files, Battle(Original.files, settings(0, listOf(false, false)), Chance(1, 281))) }
         repeat(300) { battle.step(emptyList()) }
         assertContentEquals(battle.page.pixels, machine.page.pixels)
         assertEquals(0xFC, machine.brightness)
@@ -108,28 +110,6 @@ class GameTest {
         assertEquals(0xFC, machine.brightness)
         press(DOWN, DOWN, SPACE)
         showsPage(2, 0, kept)
-    }
-
-    @Test
-    fun aSavedGameIsNotPlayableYet() {
-        val machine = game(Original.files) { if (it == "03.dat") ByteArray(1) else null }
-        assertFalse(machine.isOver)
-        val inputs = listOf(SPACE, SPACE) + List(4) { DOWN } + listOf(SPACE, DOWN, SPACE)
-        repeat(100) { machine.step(emptyList()) }
-        for (scan in inputs) {
-            machine.step(listOf(Input.KeyDown(scan)))
-            repeat(10) { machine.step(emptyList()) }
-            machine.step(listOf(Input.KeyUp(scan)))
-            repeat(180) { machine.step(emptyList()) }
-        }
-        machine.step(listOf(Input.KeyDown(4, '3'), Input.KeyUp(4)))
-        repeat(300) { machine.step(emptyList()) }
-        val expected = Framebuffer()
-        painter.ground(expected, MenuPainter.Ground.MENU)
-        painter.writeInTheMiddle(expected, 6, "[PULSE]".encodeToByteArray())
-        painter.writeInTheMiddle(expected, 0x37, "[SPIELSTAND]".encodeToByteArray())
-        painter.writeInTheMiddle(expected, 0x82, "[NOCH NICHT SPIELBAR]".encodeToByteArray())
-        assertContentEquals(expected.pixels, machine.page.pixels)
     }
 
     /** 501 ticks. */

@@ -78,6 +78,8 @@ internal class BattlePainter(val art: BattleArt, val pen: Pen, val state: Battle
     /** Where the enemy is moving in: everything is covered but the hex of the building. */
     fun cover(view: View) = forEachHex(view) { _, x, y -> page.draw(art.cursors[COVER], x, y, 0xDD, BOTTOM) }
 
+    fun dim(view: View) = forEachHex(view) { _, x, y -> art.hexes.tint(page, x, y, 0..0x5F, 0x90) }
+
     fun cursor(view: View) {
         if (view.mode != View.Mode.DETAILS) page.draw(art.cursors[view.sign.ordinal], view.x, view.y, 0xD0, BOTTOM)
     }
@@ -178,7 +180,7 @@ internal class BattlePainter(val art: BattleArt, val pen: Pen, val state: Battle
 
     fun information(view: View, facts: Facts) {
         hexUnderCursor(view)
-        forEachHex(view) { _, x, y -> art.hexes.tint(page, x, y, 0..0x5F, 0x90) }
+        dim(view)
         val left = view.left
         val values = left + 0x53
         text(left + 0x1D, 0x18, 0x0A, art.plain)

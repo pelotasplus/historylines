@@ -16,8 +16,8 @@ private const val TITLE = "Historyline 1914-1918"
 fun main(args: Array<String>) {
     // In the menu of macOS, else "MainKt" when Gradle starts it. Before anything of AWT.
     System.setProperty("apple.awt.application.name", TITLE)
-    val settings = File(System.getProperty("user.home"), ".historyline/game-folder.txt")
-    val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, settings, ::askForFolder)
+    val own = File(System.getProperty("user.home"), ".historyline")
+    val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, File(own, "game-folder.txt"), DesktopStorage(own), ::askForFolder)
     application {
         val start = remember { Start(source, ::exitApplication) }
         Window(::exitApplication, rememberWindowState(size = DpSize(960.dp, 748.dp)), title = TITLE) { App(start) }

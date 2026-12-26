@@ -6,7 +6,7 @@ import dev.pelotasplus.historyline.rules.NO_UNIT
 import kotlin.math.abs
 
 /** Gives the orders of a computer with the buttons of its pad, as a player would. */
-internal class ComputerHand(private val desk: Desk, private val holders: HolderHand, private val view: View) {
+internal class ComputerHand(private val desk: Desk, private val holders: HolderHand, private val view: View, hasEnded: Boolean) {
     private val battle = desk.battle
     private val state = desk.state
     private val hexes = state.hexes
@@ -15,14 +15,15 @@ internal class ComputerHand(private val desk: Desk, private val holders: HolderH
     private var hasTurnEnded = false
 
     /** By number of GAME.TXT. */
-    var message = WAITS
+    var message = if (hasEnded) ORDERS else WAITS
         private set
-    var isThinking = true
+    var isThinking = !hasEnded
         private set
     var buttons = Buttons(0)
         private set
 
     private val presses = sequence {
+        if (hasEnded) untilTurnEnds()
         while (true) for (thought in battle.thoughts(side)) {
             isThinking = thought == Thought.Assessing || thought == Thought.Planning
             message = when (thought) {
@@ -88,6 +89,10 @@ internal class ComputerHand(private val desk: Desk, private val holders: HolderH
         while (desk.walk != null) rest()
         hasTurnEnded = false
         choose(Buttons.LEFT)
+        untilTurnEnds()
+    }
+
+    private suspend fun SequenceScope<Int>.untilTurnEnds() {
         while (!hasTurnEnded) rest()
         rest()
     }

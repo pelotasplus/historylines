@@ -48,6 +48,7 @@ internal class Plan(private val name: String) {
             return if (looks == LOOKS) F1 else 0
         }
         override fun answer() = null
+        override fun digit() = null
         override fun takePress() = false
         override fun forgetFire() = Unit
         override fun takeLoss() = false

@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline
 
 import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.flow.Menu
 import dev.pelotasplus.historyline.flow.titles
 import dev.pelotasplus.historyline.render.MenuPainter
@@ -12,7 +13,7 @@ import kotlin.test.assertNull
 class FlowTest {
     private fun titlesAndMenu() = Machine(Original.files) {
         titles(Original.files)
-        with(Menu(MenuPainter(Original.files)) { null }) { choose() }
+        with(Menu(MenuPainter(Original.files), MemoryStorage())) { choose() }
     }
 
     @Test

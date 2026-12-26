@@ -45,6 +45,15 @@ class BattleLoopTest {
     @Test
     fun end() = assertShows("end")
 
+    @Test
+    fun depot() = assertShows("depot")
+
+    @Test
+    fun depotOnTheRight() = assertShows("depot-right")
+
+    @Test
+    fun save() = assertShows("save")
+
     /** The waits on the board and of the explosions, in a turn with three fights. The original also takes time to draw. */
     @Test
     fun waits() {

@@ -2,6 +2,7 @@ package dev.pelotasplus.historyline.flow
 
 import dev.pelotasplus.historyline.data.MenuItem
 import dev.pelotasplus.historyline.data.Point
+import dev.pelotasplus.historyline.data.SavedGame
 import dev.pelotasplus.historyline.data.bestList
 import dev.pelotasplus.historyline.render.MenuPainter
 import dev.pelotasplus.historyline.render.MenuPainter.Ground
@@ -20,8 +21,8 @@ class BattleSettings(
 )
 
 internal sealed interface Chosen {
-    class Battle(val settings: BattleSettings) : Chosen
-    class Saved(val number: Int) : Chosen
+    class Battle(val settings: BattleSettings, val best: Int) : Chosen
+    class Saved(val loaded: Loaded) : Chosen
     data object ToDos : Chosen
 }
 
@@ -31,9 +32,13 @@ internal const val MOVED = 2
 
 /**
  * The main menu. It lives as long as the program: the choices are kept from menu to menu.
- * [saved] gives a file such as "00.hi" or "07.dat".
  */
-internal class Menu(private val painter: MenuPainter, private val saved: (String) -> ByteArray?) {
+internal class Menu(
+    private val painter: MenuPainter,
+    private val storage: Storage,
+    /** Null for a damaged file. */
+    private val load: (SavedGame, BattleSettings) -> Loaded? = { _, _ -> null },
+) {
     private enum class Act { FIRE, BACK, MOVE }
 
     /** True once for each press. */
@@ -51,7 +56,6 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
     private val data = painter.data
     private val choices = data.firstChoices.toMutableList()
     var level = 0
-        private set
 
     /** Of the page. */
     private var number = MAIN
@@ -67,8 +71,8 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
     private val code: String get() = painter.levels[level].code
     private val lines: List<Int> get() = data.pages[number].items
 
-    /** Ends dark, without music, on a black page. */
-    suspend fun Scene.choose(): Chosen {
+    /** Ends dark, without music, on a black page. First asks for a name, if the [record] is one. */
+    suspend fun Scene.choose(record: Record? = null): Chosen {
         presses = List(2) { PlayerPresses() }
         leftPress = Press()
         rightPress = Press()
@@ -76,6 +80,7 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
         waitForInput(isNew = false)
         flip()
         palette = painter.palette
+        if (record != null) enterTheBest(painter, storage, record)
         enter(level)
         open(MAIN)
         fadeIn()
@@ -203,7 +208,7 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
                 LIST -> showTheBest()
                 TO_DOS -> Chosen.ToDos
                 LOAD -> askForNumber()
-                else -> if (level == 0) askForCountry() else battle()
+                else -> if (level == 0) askForCountry() else battle(level)
             }
         }
         return null
@@ -221,8 +226,8 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
     private fun enter(level: Int) {
         this.level = level
         val isForTwo = painter.levels[level].players == 2
-        choices[PLAYER_1] = if (!isForTwo && level >= FRANCE) 1 else 0
-        choices[PLAYER_2] = if (!isForTwo && level < FRANCE) 1 else 0
+        choices[PLAYER_1] = if (!isForTwo && level >= FRENCH_CAMPAIGN.first) 1 else 0
+        choices[PLAYER_2] = if (!isForTwo && level < FRENCH_CAMPAIGN.first) 1 else 0
     }
 
     private suspend fun Scene.showTheBest(): Chosen? {
@@ -231,7 +236,7 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
         painter.ground(page, Ground.BEST)
         flip()
         play(Sound.Music(MUSIC_OF_THE_BEST))
-        painter.best(page, level, bestList(saved("${twoDigits(level)}.hi")))
+        painter.best(page, level, bestList(storage.read(listName(level))))
         show(Point(0x9B, 0x5F))
         waitForInput(isNew = true)
         openAgain()
@@ -250,8 +255,8 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
         isPointerShown = false
         painter.ground(page, Ground.MENU)
         flip()
-        val isThere = number != null && saved("${twoDigits(number)}.dat") != null
-        if (isThere) {
+        val loaded = number?.let { SavedGame.from(storage.read(saveName(it))) }?.let { load(it, settings()) }
+        if (loaded != null) {
             fadeOut()
         } else if (number != null) {
             painter.noSuchGame(page)
@@ -264,7 +269,7 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
         }
         openAgain()
         waitForInput(isNew = false)
-        return if (isThere) Chosen.Saved(number) else null
+        return loaded?.let(Chosen::Saved)
     }
 
     /** None if the player goes back. */
@@ -328,10 +333,11 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
             waitForInput(isNew = false)
             return null
         }
-        if (side == 0) enter(FRANCE)
+        val listed = level
+        if (side == 0) enter(FRENCH_CAMPAIGN.first)
         isPointerShown = false
         retraces(101)
-        return battle()
+        return battle(listed)
     }
 
     private suspend fun Scene.showCountry(side: Int) {
@@ -346,21 +352,23 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
         else -> null
     }
 
-    private fun battle() = Chosen.Battle(
-        BattleSettings(
-            level = level,
-            isWinter = painter.levels[level].isWinter,
-            isComputer = listOf(choices[PLAYER_1] == 1, choices[PLAYER_2] == 1),
-            moveLimit = listOf(null, 4, 8, 16)[choices[0x0A]],
-            showsOwnDepotsOnly = choices[0x09] == 1,
-            palette = choices[0x06],
-            hasBattleScenes = choices[0x0B] == 0,
-            mouseSide = choices[0x0E],
-            mouseSpeed = choices[0x0F],
-        ),
+    /** [listed]: the level whose list is at hand. */
+    private fun battle(listed: Int) = Chosen.Battle(
+        best = bestList(storage.read(listName(listed))).maxOf { it.score },
+        settings = settings(),
     )
 
-    private fun twoDigits(number: Int) = number.toString().padStart(2, '0')
+    private fun settings() = BattleSettings(
+        level = level,
+        isWinter = painter.levels[level].isWinter,
+        isComputer = listOf(choices[PLAYER_1] == 1, choices[PLAYER_2] == 1),
+        moveLimit = listOf(null, 4, 8, 16)[choices[0x0A]],
+        showsOwnDepotsOnly = choices[0x09] == 1,
+        palette = choices[0x06],
+        hasBattleScenes = choices[0x0B] == 0,
+        mouseSide = choices[0x0E],
+        mouseSpeed = choices[0x0F],
+    )
 
     private companion object {
         const val EXIT = 0
@@ -372,9 +380,6 @@ internal class Menu(private val painter: MenuPainter, private val saved: (String
         const val LOAD = 3
         const val TURN = 5
 
-        /** The first level of the French campaign; the German one is before it. */
-        const val FRANCE = 0x18
         const val MUSIC = "mnu.adl"
-        const val MUSIC_OF_THE_BEST = "mnuhi.adl"
     }
 }

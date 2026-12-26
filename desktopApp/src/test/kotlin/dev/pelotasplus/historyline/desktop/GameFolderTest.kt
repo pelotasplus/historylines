@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline.desktop
 
 import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
 import dev.pelotasplus.historyline.ui.Start
@@ -27,7 +28,7 @@ class GameFolderTest {
     private fun shipped() = File(System.getProperty("historyline.game.dir")).also { assumeTrue("no $it", it.isDirectory) }
 
     private fun source(argument: String? = null, default: File = nowhere, ask: () -> File? = { null }) =
-        DesktopSource(argument, default, settings, ask) { work, done -> done(work()) }
+        DesktopSource(argument, default, settings, MemoryStorage(), ask) { work, done -> done(work()) }
 
     private fun GameSource.found(): Found = found(::find)
     private fun found(search: ((Found) -> Unit) -> Unit): Found {

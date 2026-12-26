@@ -1,14 +1,23 @@
 package dev.pelotasplus.historyline
 
 import dev.pelotasplus.historyline.computer.Chance
+import dev.pelotasplus.historyline.data.SavedGame
 import dev.pelotasplus.historyline.flow.Battle
 import dev.pelotasplus.historyline.flow.BattleLoop
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.MemoryStorage
+import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.flow.View.Mode
 import dev.pelotasplus.historyline.flow.View.Sign
 import dev.pelotasplus.historyline.flow.View.Step
+import dev.pelotasplus.historyline.flow.loaded
+import dev.pelotasplus.historyline.render.BattleArt
+import dev.pelotasplus.historyline.render.BattlePainter
+import dev.pelotasplus.historyline.render.Framebuffer
+import dev.pelotasplus.historyline.render.Marks
+import dev.pelotasplus.historyline.render.Pen
 import dev.pelotasplus.historyline.rules.Flag
 import dev.pelotasplus.historyline.rules.LAST_UNIT
 import dev.pelotasplus.historyline.rules.Reach
@@ -18,15 +27,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** What no recording shows, with real keys. */
 class BattleAtTheKeysTest {
-    private class Table(level: Int, computers: List<Boolean> = listOf(false, false)) {
+    private class Table(level: Int, computers: List<Boolean> = listOf(false, false), val storage: Storage = MemoryStorage()) {
         val battle = Battle(Original.files, settings(level, computers), Chance(1, 281))
         lateinit var loop: BattleLoop
         val machine = Machine(Original.files) {
-            loop = BattleLoop(this, Original.files, battle, controls)
+            loop = BattleLoop(this, Original.files, battle, controls, storage)
             with(loop) {
                 begin()
                 play()
@@ -225,7 +235,68 @@ class BattleAtTheKeysTest {
         assertEquals(Part.RIGHT_LINE.hash(quiet.machine.page), Part.RIGHT_LINE.hash(busy.machine.page))
     }
 
+    /** For a single page: then the other side's part of the frame writes over it. */
+    private fun Table.assertAnswers(text: Int, scan: Int) {
+        val art = BattleArt(Original.files, battle.isWinter)
+        val page = Framebuffer()
+        page.show(art.screen)
+        BattlePainter(art, Pen(page, art.font), battle.state, Marks(hexes.size)).line(0, text)
+        val seen = List(40) {
+            machine.step(when (it) { 0 -> listOf(Input.KeyDown(scan)); 4 -> listOf(Input.KeyUp(scan)); else -> emptyList() })
+            Part.LEFT_LINE.hash(machine.page)
+        }
+        assertTrue(Part.LEFT_LINE.hash(page) in seen, "text $text")
+    }
+
+    @Test
+    fun aGameIsSaved() {
+        val table = Table(48)
+        table.end(Player.ONE)
+        table.tap(D)
+        table.tap(FIVE)
+        assertNull(table.storage.read("05.DAT"), "Only one side is ready")
+        table.end(Player.TWO)
+        val flips = table.machine.flips
+        table.tap(D)
+        table.wait(100)
+        table.tap(F1)
+        assertEquals(1, table.battle.attacker)
+        table.tap(FIVE)
+        table.wait(1)
+        assertTrue(table.machine.flips > flips)
+        assertEquals(listOf("05.DAT"), (0..9).map { "0$it.DAT" }.filter { table.storage.read(it) != null })
+        val loaded = loaded(Original.files, SavedGame.from(table.storage.read("05.DAT"))!!, table.battle.settings, Chance(1, 281))!!
+        assertSame(table.battle.state, loaded.battle.state, "saved")
+        table.down(F1)
+        table.until("the end of the turn") { table.battle.attacker == 0 }
+    }
+
+    @Test
+    fun aGameIsNotSaved() {
+        val refused = mutableListOf<String>()
+        val storage = object : Storage {
+            override fun read(name: String): ByteArray? = null
+            override fun write(name: String, bytes: ByteArray, onDone: (Boolean) -> Unit) { refused += name; onDone(false) }
+        }
+        val table = Table(48, storage = storage)
+        for (player in Player.entries) table.end(player)
+        table.tap(D)
+        table.assertAnswers(0x5A, ESCAPE)
+        assertFalse(table.machine.isOver)
+        table.wait(60)
+        table.tap(D)
+        table.assertAnswers(0x5C, ZERO)
+        assertEquals(listOf("00.DAT"), refused)
+        table.wait(60)
+        table.down(F1)
+        table.until("the end of the turn") { table.battle.attacker == 0 }
+    }
+
     private companion object {
         const val F1 = 0x3B
+        const val D = 0x20
+        const val FIVE = 6
+        const val ZERO = 0x0B
+        const val ESCAPE = 1
     }
 }
