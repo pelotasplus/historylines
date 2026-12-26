@@ -52,6 +52,7 @@ internal class DesktopSource(
 ) : GameSource {
     override val forget = null
     override val waitsForPlayer = false
+    override val saves = null
 
     override fun find(onFound: (Found) -> Unit) = run({
         when {

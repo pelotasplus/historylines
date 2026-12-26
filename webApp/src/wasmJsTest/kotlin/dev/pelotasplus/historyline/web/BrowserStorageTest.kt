@@ -2,6 +2,7 @@
 
 package dev.pelotasplus.historyline.web
 
+import org.w3c.files.Blob
 import kotlin.js.Promise
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -59,4 +60,34 @@ class BrowserStorageTest {
         assertContentEquals(byteArrayOf(1), storage.read("05.DAT"))
         assertNull(storage.read("06.DAT"))
     }
+
+    @Test
+    fun theNamesAreInOrder() {
+        val storage = BrowserStorage { _, _, onDone -> onDone(true) }
+        for (name in listOf("05.DAT", "00.hi", "01.DAT")) storage.write(name, byteArrayOf(1)) {}
+        assertEquals(listOf("00.HI", "01.DAT", "05.DAT"), storage.names)
+    }
+
+    @Test
+    fun chosenFilesAreTakenInAndTheOthersNamed() {
+        val storage = BrowserStorage { _, _, onDone -> onDone(true) }
+        val saves = BrowserSaves(storage) { onChosen -> onChosen(listOf("00.hi" to ByteArray(40), "10.DAT" to ByteArray(9))) }
+        var refused: List<String>? = null
+        saves.takeIn { refused = it }
+        assertEquals(listOf("10.DAT"), refused)
+        assertEquals(listOf("00.HI"), saves.names)
+    }
+
+    @Test
+    fun onlyTheBeginningOfAChosenFileIsRead(): Promise<JsAny?> = test { done ->
+        read(blob(200_000)) {
+            assertEquals(0x10000, it.size)
+            read(blob(40)) { small ->
+                assertEquals(40, small.size)
+                done()
+            }
+        }
+    }
 }
+
+private fun blob(size: Int): Blob = js("new Blob([new Uint8Array(size)])")

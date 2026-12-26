@@ -21,6 +21,7 @@ import org.w3c.xhr.XMLHttpRequestResponseType
 internal class BrowserSource : GameSource {
     override val forget = BrowserFiles::clear
     override val storage = BrowserStorage()
+    override val saves = BrowserSaves(storage)
 
     /** Browsers allow no sound before the player's first click. */
     override val waitsForPlayer = true

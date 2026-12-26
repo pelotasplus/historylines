@@ -74,4 +74,4 @@ internal fun ArrayBuffer.toByteArray(): ByteArray = Int8Array(this).toByteArray(
 
 private fun Int8Array.toByteArray(): ByteArray = ByteArray(length) { this[it] }
 
-private fun ByteArray.toInt8Array(): Int8Array = Int8Array(size).also { to -> forEachIndexed { i, b -> to[i] = b } }
+internal fun ByteArray.toInt8Array(): Int8Array = Int8Array(size).also { to -> forEachIndexed { i, b -> to[i] = b } }

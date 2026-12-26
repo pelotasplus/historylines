@@ -26,6 +26,13 @@ class Start(private val source: GameSource, private val onLeave: () -> Unit = {}
     var page: Page by mutableStateOf(Page.Looking)
         private set
 
+    /** Names of saved games and lists of the best; null if they are not shown. */
+    var kept: List<String>? by mutableStateOf(null)
+        private set
+
+    var refused: List<String> by mutableStateOf(emptyList())
+        private set
+
     val canForget: Boolean get() = source.forget != null
     private var hasBegun = false
 
@@ -39,6 +46,7 @@ class Start(private val source: GameSource, private val onLeave: () -> Unit = {}
     fun choose() = source.choose(::show)
 
     fun play() {
+        refused = emptyList()
         (page as? Page.Ready)?.let { page = playing(it.files) }
     }
 
@@ -47,8 +55,24 @@ class Start(private val source: GameSource, private val onLeave: () -> Unit = {}
         page = Page.Ask(null)
     }
 
+    fun takeIn() {
+        source.saves?.takeIn {
+            refused = it
+            lookForSaves()
+        }
+    }
+
+    fun saveToDisk(name: String) {
+        source.saves?.saveToDisk(name)
+    }
+
+    private fun lookForSaves() {
+        kept = source.saves?.names
+    }
+
     /** After the game has ended. */
     fun leave() {
+        lookForSaves()
         val files = (page as? Page.Playing)?.files ?: return
         if (source.waitsForPlayer) page = Page.Ready(files) else onLeave()
     }
@@ -60,6 +84,7 @@ class Start(private val source: GameSource, private val onLeave: () -> Unit = {}
     }
 
     private fun show(found: Found) {
+        lookForSaves()
         page = when (found) {
             Found.Nothing -> Page.Ask(null)
             is Found.Problem -> Page.Ask(found.message)

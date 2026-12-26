@@ -24,6 +24,7 @@ import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.ui.App
 import dev.pelotasplus.historyline.ui.GameSource
 import dev.pelotasplus.historyline.ui.Keyboard
+import dev.pelotasplus.historyline.ui.Saves
 import dev.pelotasplus.historyline.ui.Start
 import org.jetbrains.skia.Bitmap
 import org.junit.Assume.assumeTrue
@@ -35,6 +36,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The whole app without a window. */
@@ -49,10 +51,16 @@ class AppTest {
     private var time = 0L
     private var hasLeft = 0
 
-    private fun start(waits: Boolean = false, storage: Storage = MemoryStorage()): Start {
+    private class Kept(override var names: List<String>) : Saves {
+        override fun takeIn(onDone: (List<String>) -> Unit) = Unit
+        override fun saveToDisk(name: String) = Unit
+    }
+
+    private fun start(waits: Boolean = false, kept: Kept? = null, storage: Storage = MemoryStorage()): Start {
         val source = DesktopSource(folder.path, folder, File("unused"), storage, { null }) { work, done -> done(work()) }
         val waiting = object : GameSource by source {
             override val waitsForPlayer = waits
+            override val saves = kept
         }
         return Start(waiting) { hasLeft++ }
     }
@@ -246,6 +254,19 @@ class AppTest {
     }
 
     @Test
+    fun whatTheGameSavedIsOnTheStartPage() {
+        val kept = Kept(emptyList())
+        app(start = start(waits = true, kept)) {
+            frame()
+            assertEquals(emptyList(), it.kept)
+            it.play()
+            kept.names = listOf("05.DAT")
+            toDos()
+            assertEquals(listOf("05.DAT"), it.kept)
+        }
+    }
+
+    @Test
     fun aBattleIsLoadedAndSavedInTheOwnFolder() {
         val own = File(Files.createTempDirectory("historyline").toFile(), "new")
         val save = File(captures, "battle/save-00.dat")
@@ -264,6 +285,9 @@ class AppTest {
         }
         own.parentFile.deleteRecursively()
     }
+
+    @Test
+    fun theDesktopShowsNoSavedGames() = assertNull(DesktopSource(null, folder, File("unused"), MemoryStorage(), { null }).saves)
 
     @Test
     fun aWideWindowHasBlackBorders() = app(1160) {

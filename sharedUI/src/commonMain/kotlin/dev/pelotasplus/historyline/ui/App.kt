@@ -4,12 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +33,7 @@ fun App(start: Start, keyboard: Keyboard = Keyboard(LocalWindowInfo.current.isWi
             when (val page = start.page) {
                 Start.Page.Looking -> Message("Reading the game's files...")
                 is Start.Page.Ask -> Ask(page.problem, start::choose)
-                is Start.Page.Ready -> Ready(start::play, if (start.canForget) start::forget else null)
+                is Start.Page.Ready -> Ready(start)
                 is Start.Page.Playing -> GameScreen(page.machine, keyboard, start::leave)
             }
         }
@@ -44,14 +48,25 @@ private fun Ask(problem: String?, onChoose: () -> Unit) = StartPage {
 }
 
 @Composable
-private fun Ready(onPlay: () -> Unit, onForget: (() -> Unit)?) = StartPage {
-    Button(onPlay) { Text("Play") }
-    onForget?.let { OutlinedButton(it) { Text("Forget the game's files") } }
+private fun Ready(start: Start) = StartPage {
+    Button(start::play) { Text("Play") }
+    start.kept?.let { Kept(it, start.refused, start::takeIn, start::saveToDisk) }
+    if (start.canForget) OutlinedButton(start::forget) { Text("Forget the game's files") }
+}
+
+@Composable
+private fun Kept(names: List<String>, refused: List<String>, onTakeIn: () -> Unit, onSave: (String) -> Unit) {
+    if (names.isNotEmpty()) {
+        Message("Saved games and lists of the best, to save to disk:")
+        FlowRow(horizontalArrangement = Arrangement.Center) { for (name in names) TextButton({ onSave(name) }) { Text(name) } }
+    }
+    OutlinedButton(onTakeIn) { Text("Take in saved games") }
+    if (refused.isNotEmpty()) Message("Not files of the game, or not stored: ${refused.joinToString()}", MaterialTheme.colorScheme.error)
 }
 
 @Composable
 private fun StartPage(content: @Composable () -> Unit) =
-    Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) { content() }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) { content() }
 
 @Composable
 private fun Message(text: String, color: Color = Color.White) = Text(text, color = color, textAlign = TextAlign.Center)
