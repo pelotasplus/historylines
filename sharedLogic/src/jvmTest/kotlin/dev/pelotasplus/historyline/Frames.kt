@@ -67,6 +67,7 @@ internal class Frames private constructor(private val name: String, private val 
 
     /** At each page. */
     val lights = mutableListOf<Int>()
+    val heard = mutableListOf<Sound>()
     private var frame = 0
 
     /** Null if the app shows the same. */
@@ -101,6 +102,7 @@ internal class Frames private constructor(private val name: String, private val 
                 if (it == 1) differences(unpacked("frames/$name-first.idx.gz"), firstPage)?.let { return fail("the first page: $it") }
                 for (sound in machine.step(emptyList())) {
                     if (at == shown.size) break
+                    heard += sound
                     val theirs = shown[at++]
                     if (theirs[0] == ANYTHING) continue
                     val ours = sound.row()
@@ -137,7 +139,7 @@ internal class Frames private constructor(private val name: String, private val 
         is Sound.Music -> listOf("music", file)
         is Sound.InFight -> listOf("part", "$channel", "$volume", "$times")
         is Sound.StopChannel -> listOf("silence", "$channel")
-        Sound.Stop -> listOf("stop")
+        is Sound.Stop -> listOf("stop")
     }
 
     private fun differences(theirs: ByteArray, ours: ByteArray): String? =

@@ -20,7 +20,7 @@ internal suspend fun Scene.enterTheBest(painter: MenuPainter, storage: Storage, 
     painter.askName(page, record.level)
     flip()
     fadeIn()
-    play(Sound.Music(MUSIC_OF_THE_BEST))
+    play(Sound.Music(MUSIC_OF_THE_BEST, fade = 4))
     val name = enterText(painter, Ground.BEST, NAME_AT, painter.data.texts[4].copyOf(32), 1)
     val best = old.with(place, Best(record.score, name + old[place].letters.last()))
     write(storage, listName(record.level), best.toBytes())

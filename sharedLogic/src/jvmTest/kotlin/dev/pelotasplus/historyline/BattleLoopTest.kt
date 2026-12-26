@@ -8,7 +8,11 @@ import kotlin.test.assertTrue
 
 /** Battles of the original, frame by frame. */
 class BattleLoopTest {
-    private fun assertShows(name: String) = assertNull(Frames("battle-$name").difference()?.also(::println))
+    private fun assertShows(name: String) {
+        val frames = Frames("battle-$name")
+        assertNull(frames.difference()?.also(::println))
+        if ("battle-$name" in SoundLog.RECORDED) SoundLog("battle-$name").assertHas(frames.heard)
+    }
 
     @Test
     fun look() = assertShows("look")

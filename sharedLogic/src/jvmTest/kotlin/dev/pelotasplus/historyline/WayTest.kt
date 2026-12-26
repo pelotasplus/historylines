@@ -70,6 +70,7 @@ class WayTest {
             newUnits(Original.files, painter, level)
             play(Original.files, Battle(Original.files, settings(level, listOf(false, true), isWinter = level == 14), Chance(1, 281)))
         },
+        sounds = 5,
     )
 
     @Test

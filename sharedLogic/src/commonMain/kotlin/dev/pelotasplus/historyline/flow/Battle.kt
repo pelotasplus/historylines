@@ -68,11 +68,20 @@ internal class Battle(
     var score = score ?: worth()
         private set
 
-    /** By how the units stand against each other at first, seen from the player. */
-    val music: Sound.Music = state.forces.map { it.units + 1 }.let { (german, french) ->
+    var music = musicNow()
+        private set
+
+    /** The original does so whenever it loads the screen of the battle. */
+    fun chooseMusic() {
+        music = musicNow()
+    }
+
+    /** By how the units stand against each other, seen from the player. */
+    private fun musicNow(): Sound.Music {
+        val (german, french) = state.forces.map { it.units + 1 }
         val isFrench = settings.isComputer == listOf(true, false)
         val ratio = 0x100 * (if (isFrench) french else german) / (if (isFrench) german else french)
-        Sound.Music(if (ratio > 0x140) "ongame1.adl" else if (ratio < 0xC0) "ongame3.adl" else "ongame2.adl")
+        return Sound.Music(if (ratio > 0x140) "ongame1.adl" else if (ratio < 0xC0) "ongame3.adl" else "ongame2.adl")
     }
 
     /** A single player always has the controls of player 1, on either side. */

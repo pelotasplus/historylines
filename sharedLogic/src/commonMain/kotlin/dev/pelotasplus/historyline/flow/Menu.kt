@@ -84,7 +84,7 @@ internal class Menu(
         enter(level)
         open(MAIN)
         fadeIn()
-        play(Sound.Music(MUSIC))
+        play(Sound.Music(MUSIC, fade = 4))
         retraces(6)
         forgetPresses()
         var chosen: Chosen? = null
@@ -235,14 +235,14 @@ internal class Menu(
         isPointerShown = false
         painter.ground(page, Ground.BEST)
         flip()
-        play(Sound.Music(MUSIC_OF_THE_BEST))
+        play(Sound.Music(MUSIC_OF_THE_BEST, fade = 4))
         painter.best(page, level, bestList(storage.read(listName(level))))
         show(Point(0x9B, 0x5F))
         waitForInput(isNew = true)
         openAgain()
         waitForInput(isNew = false)
         stopMusic()
-        play(Sound.Music(MUSIC))
+        play(Sound.Music(MUSIC, fade = 4))
         return null
     }
 

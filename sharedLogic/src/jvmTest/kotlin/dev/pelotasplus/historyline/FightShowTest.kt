@@ -37,6 +37,7 @@ class FightShowTest {
             BattleSettings(level, isWinter, isComputer, moveLimit, showsOwnDepotsOnly, palette, hasScenes, mouseSide, mouseSpeed)
         }
 
+        val heard = mutableListOf<Sound>()
         var steps = 0
             private set
         val machine = Machine(Original.files) {
@@ -53,9 +54,10 @@ class FightShowTest {
             steps++
             val flips = machine.flips
             val sounds = machine.step(inputs.toList())
+            heard += sounds
             val now = sequences.lastOrNull()?.takeIf { it.end == 0 } ?: return
             now.pages += machine.flips - flips
-            if (Sound.StopChannel(7) in sounds) now.end = steps
+            if (sounds.any { it is Sound.StopChannel && it.channel == 7 }) now.end = steps
         }
 
         fun tap(scan: Int, letter: Char? = null) {
@@ -92,6 +94,15 @@ class FightShowTest {
             }
             untilTheEnd()
         }
+    }
+
+    @Test
+    fun aBattlesMusicIsChosenAnewAfterAFight() {
+        val table = Table()
+        assertEquals(Sound.Music("ongame2.adl"), table.battle.music)
+        table.battle.state.forces[0].units += 1000
+        table.watch()
+        assertEquals(listOf(Sound.Music("ongame3.adl")), table.heard.filterIsInstance<Sound.Music>())
     }
 
     @Test

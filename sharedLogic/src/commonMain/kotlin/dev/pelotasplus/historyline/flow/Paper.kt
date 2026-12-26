@@ -26,7 +26,7 @@ internal class Papers(private val files: GameFiles, private val films: Films) {
         flip()
         palette = Palette(files.read("txt/zwtxt.pal"))
         fadeIn()
-        play(Sound.Music(paper.music))
+        play(Sound.Music(paper.music, fade = 20))
         rest = paper.column.rest(scroll(paper))
         retraces(51)
         fadeOut()

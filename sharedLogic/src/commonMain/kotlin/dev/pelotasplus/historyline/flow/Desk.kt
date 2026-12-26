@@ -76,13 +76,13 @@ internal class Desk(private val scene: Scene, val art: BattleArt, val battle: Ba
         nextEffect = number
     }
 
-    fun playEffect() {
-        nextEffect?.let(::playNow)
+    fun playEffect(side: Int) {
+        nextEffect?.let { playNow(it, side) }
         nextEffect = null
     }
 
-    fun playNow(number: Int) {
-        if (hasEffects) scene.play(Sound.Effect(number))
+    fun playNow(number: Int, side: Int) {
+        if (hasEffects) scene.play(Sound.Effect(number, if (side == 0) 11 else 9, EFFECT_VOLUME))
     }
 
     // ---- the map
@@ -160,7 +160,8 @@ internal class Desk(private val scene: Scene, val art: BattleArt, val battle: Ba
         }
     }
 
-    private companion object {
-        const val READING = 25
+    companion object {
+        const val EFFECT_VOLUME = 220
+        private const val READING = 25
     }
 }

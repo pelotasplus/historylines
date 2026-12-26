@@ -214,7 +214,7 @@ internal class FightFilm(
     private fun engine(n: Int) {
         val group = groups[n]
         if (group.left == 0) {
-            if (!group.isSilent) heard += Sound.StopChannel(n)
+            if (!group.isSilent) heard += Sound.StopChannel(n, startsOthers = true)
             group.isSilent = true
             return
         }

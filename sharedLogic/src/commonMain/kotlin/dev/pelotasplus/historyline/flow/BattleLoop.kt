@@ -115,7 +115,7 @@ internal class BattleLoop(
         if (view.mode == Mode.HOLDER) holders.play(view, pad, buttons)
         if (view.mode == Mode.ENDED) ended(view, buttons)
         if (view.mode == Mode.OVER) over()
-        desk.playEffect()
+        desk.playEffect(side)
     }
 
     private fun dropSign(view: View) {

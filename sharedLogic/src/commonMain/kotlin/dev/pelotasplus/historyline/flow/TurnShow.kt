@@ -68,6 +68,7 @@ internal class TurnShow(
         if (hasFought || hasCaptured) {
             page.show(desk.art.screen)
             flip()
+            battle.chooseMusic()
         }
         beginTurn()
         if (hasStopped) play(battle.music)
@@ -113,7 +114,7 @@ internal class TurnShow(
         }
         board.long()
         for (n in 0 until BoardPainter.PLACES) {
-            repeat(board.man(n)) { play(Sound.Effect(4)) }
+            repeat(board.man(n)) { play(Sound.Effect(4, volume = Desk.EFFECT_VOLUME)) }
             flip()
             pause(6)
         }
@@ -141,7 +142,7 @@ internal class TurnShow(
 
     private suspend fun Scene.losses(fight: Fight, waiting: Int) {
         for (n in BoardPainter.PLACES - 1 downTo 0) {
-            repeat(board.loss(n)) { play(Sound.Effect(5)) }
+            repeat(board.loss(n)) { play(Sound.Effect(5, volume = Desk.EFFECT_VOLUME)) }
             flip()
             pause(6)
         }
@@ -164,7 +165,7 @@ internal class TurnShow(
         val view = desk.views[1 - waiting]
         val pictures = desk.art.explosions
         val explosions = fallen.flatMap { desk.halves(it).mapIndexed { n, half -> Explosion(state.units[half].cell(waiting), pictures + n) } }
-        play(Sound.Effect(5))
+        play(Sound.Effect(5, volume = Desk.EFFECT_VOLUME))
         do {
             val burning = explosions.filter { it.left >= 0 }
             for (it in burning) {

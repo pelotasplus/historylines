@@ -45,7 +45,7 @@ class WholeWayTest {
             heard += it
             if (it is Sound.Music) played += it.file
             if (it is Sound.Music) music = it.file
-            if (it == Sound.Stop) music = null
+            if (it is Sound.Stop) music = null
         }
 
         fun wait(steps: Int, vararg inputs: Input) = repeat(steps) { step(if (it == 0) inputs.toList() else emptyList()) }

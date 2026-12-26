@@ -15,6 +15,7 @@ object Original {
 
     fun file(name: String): ByteArray = read(game, name)
     fun capture(name: String): ByteArray = read(captures, name)
+    fun captured(folder: String): List<String> = File(captures, folder).list().orEmpty().toList()
     fun loaded(name: String): ByteArray = file(name).let { if (Tpwm.isPacked(it)) Tpwm.unpack(it).data else it }
 
     private fun read(folder: File, name: String): ByteArray {

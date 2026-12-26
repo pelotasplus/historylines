@@ -16,7 +16,7 @@ internal enum class Film(val number: Int) {
 
 /** The scenes between the battles, see SCENES in historyline.chani. No key ends one. */
 internal class Films(private val files: GameFiles) {
-    private class Cue(val step: Int, val sound: Sound.InFilm)
+    private class Cue(val step: Int, val channel: Int, val number: Int, val times: Int, val volume: Int)
 
     /** Something that flies, and shrinks as its scale grows. */
     private class Flying(var x: Int, var y: Int, val steps: IntRange, var dx: Int, var dy: Int, var growth: Int, var scale: Int) {
@@ -74,7 +74,7 @@ internal class Films(private val files: GameFiles) {
         val background = animation(back)
         val bright = palette(colours)
         begin(bright, officer, background)
-        play(Sound.Music("zwi/$medal.adl"))
+        play(Sound.Music("zwi/$medal.adl", fade = 20))
         repeat(0x4B) { step ->
             ticks = 0
             background.apply((step + 1) % background.size, page.pixels)
@@ -107,7 +107,7 @@ internal class Films(private val files: GameFiles) {
         begin(palette("alle"), battle)
         repeat(0x82) { step ->
             ticks = 0
-            cues.playAt(step)
+            cues.playAt(step, firstChannel = 0)
             battle.applyIfThere(step - 0x14)
             flip()
             untilTicks(if (step < 0x30) 6 else 9)
@@ -138,12 +138,12 @@ internal class Films(private val files: GameFiles) {
         val cloud = pictures("ship")[0]
         page.pixels.fill(0)
         sinking.apply(0, page.pixels)
-        play(Sound.InFilm(5, 600, 30))
+        play(Sound.InFilm(0, 5, 600, 30))
         begin(palette("ship"), sea, clears = false)
         val under = page.pixels.copyOf()
         repeat(0x82) { step ->
             ticks = 0
-            cues.playAt(step)
+            cues.playAt(step, firstChannel = 1)
             under.copyInto(page.pixels)
             sea.apply(step % sea.size, page.pixels)
             if (step > 0x56) sinking.applyIfThere(step - 0x56)
@@ -156,6 +156,7 @@ internal class Films(private val files: GameFiles) {
             flip()
             untilTicks(6)
         }
+        for (channel in 0..11) play(Sound.StopChannel(channel))
         fadeOut()
         flip()
     }
@@ -165,13 +166,13 @@ internal class Films(private val files: GameFiles) {
         val far = pictures("zepp")[0]
         val day = palette("zepp")
         val night = palette("zepp2")
-        val wind = winds(0x8F4, 6, 255)
+        val wind = winds(0x8F4, 6)
         begin(day, film)
-        play(Sound.InFilm(2, 255, 200))
+        play(Sound.InFilm(0, 2, 255, 200))
         retraces(201)
         for (step in 0 until minOf(0x35, film.size - 1)) {
             ticks = 0
-            wind.playAt(step)
+            wind.playAt(step, firstChannel = 0)
             film.apply(step + 1, page.pixels)
             if (step in 8..0x11) fadeBetween(day, night, step - 8, 10)
             if (step in 0x13..0x21) fadeBetween(night, day, step - 0x13, 15)
@@ -188,6 +189,7 @@ internal class Films(private val files: GameFiles) {
             untilTicks(6)
         }
         palette = day
+        play(Sound.StopChannel(0))
         fadeOut()
         flip()
     }
@@ -196,18 +198,18 @@ internal class Films(private val files: GameFiles) {
         val attack = animation("richt")
         val parts = pictures("richt")
         val cues = cues(0xA40)
-        val wind = winds(0xA24, 7, 200)
+        val wind = winds(0xA24, 7)
         val things = flying(0xB78, 15)
         val under = screen(read("richt.lbm")).pixels
         under.copyInto(page.pixels)
         palette = palette("richt")
         flip()
         fadeIn()
-        play(Sound.InFilm(1, 2, 255))
+        play(Sound.InFilm(9, 1, 2, 255))
         repeat(0x8C) { step ->
             ticks = 0
-            wind.playAt(step)
-            cues.playAt(step)
+            wind.playAt(step, firstChannel = 7)
+            cues.playAt(step, firstChannel = 0)
             under.copyInto(page.pixels)
             for ((n, thing) in things.withIndex()) {
                 if (step in thing.steps) {
@@ -221,6 +223,7 @@ internal class Films(private val files: GameFiles) {
         }
         under.copyInto(page.pixels)
         playOn(attack, first = 0)
+        play(Sound.StopChannel(7))
         retraces(101)
         fadeOut()
         flip()
@@ -266,14 +269,17 @@ internal class Films(private val files: GameFiles) {
     }
 
     context(scene: Scene)
-    private fun List<Cue>.playAt(step: Int) = forEach { if (it.step == step) scene.play(it.sound) }
+    private fun List<Cue>.playAt(step: Int, firstChannel: Int) {
+        for (cue in this) if (cue.step == step) scene.play(Sound.InFilm(firstChannel + cue.channel, cue.number, cue.times, cue.volume))
+    }
 
+    /** On seven channels in turn. */
     private fun cues(at: Int): List<Cue> = generateSequence(at) { it + 6 }.takeWhile { data.u16(it) != NEVER }
-        .map { Cue(data.u16(it), Sound.InFilm(data.u8(it + 4), data.u16(it + 2), data.u8(it + 5))) }.toList()
+        .mapIndexed { n, from -> Cue(data.u16(from), n % 7, data.u8(from + 4), data.u16(from + 2), data.u8(from + 5)) }.toList()
 
-    /** Steps and volumes. */
-    private fun winds(at: Int, count: Int, times: Int): List<Cue> =
-        List(count) { Cue(data.u8(at + 2 * it), Sound.InFilm(2, times, data.u8(at + 2 * it + 1))) }
+    /** Steps and volumes, all on one channel. */
+    private fun winds(at: Int, count: Int): List<Cue> =
+        List(count) { Cue(data.u8(at + 2 * it), 0, WIND, 200, data.u8(at + 2 * it + 1)) }
 
     private fun flying(at: Int, count: Int): List<Flying> = List(count) { n ->
         val from = data.at(at + 28 * n)
@@ -290,6 +296,7 @@ internal class Films(private val files: GameFiles) {
 
     private companion object {
         const val NEVER = 9999
+        const val WIND = 2
         const val ORDERS_AT = 0x270
 
         /** At which a colour is its value by 4. */

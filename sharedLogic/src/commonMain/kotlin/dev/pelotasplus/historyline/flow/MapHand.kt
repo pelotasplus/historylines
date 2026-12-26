@@ -226,7 +226,7 @@ internal class MapHand(private val desk: Desk) {
                 columns = 0
             }
         }
-        if (columns != 0 || rows != 0) desk.playNow(cursorEffect(view.side))
+        if (columns != 0 || rows != 0) desk.playNow(cursorEffect(view.side), view.side)
         painter.hexUnderCursor(view)
         val corner = cornerRow * hexes.width + cornerColumn
         val hasScrolled = corner != view.corner

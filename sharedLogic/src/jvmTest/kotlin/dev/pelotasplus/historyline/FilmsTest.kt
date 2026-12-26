@@ -4,6 +4,7 @@ import dev.pelotasplus.historyline.flow.Film
 import dev.pelotasplus.historyline.flow.Films
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.Sound
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -33,6 +34,34 @@ class FilmsTest {
         }
         count
     }
+
+    private fun assertSounds(film: String, script: String, last: Sound, end: Int = Int.MAX_VALUE) {
+        val machine = machine(film)
+        val heard = buildList { while (!machine.isOver) addAll(machine.step(emptyList())) }
+        assertEquals(last, heard.last())
+        SoundLog(script).assertHas(heard, end)
+    }
+
+    @Test
+    fun soundsOfTheZeppelin() = assertSounds("zeppelin", "scenes-a", Sound.StopChannel(0))
+
+    @Test
+    fun soundsOfTheTrench() = assertSounds("trench", "scenes-a", Sound.StopChannel(7))
+
+    @Test
+    fun soundsOfTheShip() = assertSounds("ship", "scenes-a", Sound.StopChannel(11), end = 8)
+
+    @Test
+    fun soundsOfTheFrenchMedal() = assertSounds("order-1", "scenes-a", Sound.Stop(20))
+
+    @Test
+    fun soundsOfTheGermanMedal() = assertSounds("order-0", "scenes-b", Sound.Stop(20), end = 1)
+
+    @Test
+    fun soundsOfTheHeadquarters() = assertSounds("headquarters", "scenes-b", Sound.Stop(10))
+
+    @Test
+    fun soundsOfTheDepot() = assertSounds("depot-0", "scenes-b", Sound.Stop(20))
 
     @Test
     fun aKeyDoesNotEndAFilm() {

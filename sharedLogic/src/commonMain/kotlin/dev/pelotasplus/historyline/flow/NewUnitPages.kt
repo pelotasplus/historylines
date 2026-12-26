@@ -17,7 +17,7 @@ internal suspend fun Scene.newUnits(files: GameFiles, menu: MenuPainter, level: 
         if (each is NewUnitPage.Side) {
             palette = menu.palette
             stopMusic(5)
-            play(Sound.Music(if (each.isFrench) "zwi/ofra.adl" else "zwi/oger.adl"))
+            play(Sound.Music(if (each.isFrench) "zwi/ofra.adl" else "zwi/oger.adl", fade = 5))
         } else palette = Palette(files.read("00.pal"))
         flip()
         fade((0..0xF8 step 8) + Palette.AT_ONCE)

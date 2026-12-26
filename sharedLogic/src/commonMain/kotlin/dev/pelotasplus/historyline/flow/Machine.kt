@@ -16,16 +16,23 @@ import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlin.coroutines.resume
 
 sealed interface Sound {
-    data class Effect(val number: Int) : Sound
-    data class Music(val file: String) : Sound
+    /** Of the AdLib, on one of the channels 8 to 11. */
+    data class Effect(val number: Int, val channel: Int = 8, val volume: Int = 255) : Sound
 
-    /** A sound of a film's own library. */
-    data class InFilm(val number: Int, val times: Int, val volume: Int) : Sound
+    /** It rises for [fade] tenths of a second. */
+    data class Music(val file: String, val fade: Int = 0) : Sound
+
+    /** [number] in the films' library. Samples have the channels 0 to 7; on any other they are not heard. */
+    data class InFilm(val channel: Int, val number: Int, val times: Int, val volume: Int) : Sound
 
     /** An effect of a battle sequence, see SequenceParts.effects; [volume] up to 255. */
     data class InFight(val channel: Int, val effect: Int, val volume: Int, val times: Int) : Sound
-    data class StopChannel(val channel: Int) : Sound
-    data object Stop : Sound
+
+    /** [startsOthers]: the original starts the other channels again, which skips a bit of them. */
+    data class StopChannel(val channel: Int, val startsOthers: Boolean = false) : Sound
+
+    /** Of the music, which falls for [fade] tenths of a second, and of all effects of the AdLib. */
+    data class Stop(val fade: Int) : Sound
 }
 
 /** What the program of a [Machine] draws on, plays and waits for. */
@@ -93,10 +100,10 @@ internal class Scene(val controls: Controls) {
         }
     }
 
-    /** The music fades; the greater [slowness], the longer. */
-    suspend fun stopMusic(slowness: Int = 4) {
-        play(Sound.Stop)
-        if (hasMusic) retraces(7 * slowness + 7)
+    /** Waits until the music has faded. */
+    suspend fun stopMusic(fade: Int = 4) {
+        play(Sound.Stop(fade))
+        if (hasMusic) retraces(7 * fade + 7)
         hasMusic = false
     }
 

@@ -14,7 +14,11 @@ private fun hash(pixels: ByteArray): String =
 private val blueByte by lazy { hash(screen(Original.loaded("bb.iff")).pixels) }
 
 /** What the original showed and played, written by ../tools/flow.py, from its first picture on. */
-class Recording private constructor(private val rows: List<List<String>>, private val startsInTheDark: Boolean = false) {
+class Recording private constructor(
+    private val rows: List<List<String>>,
+    private val startsInTheDark: Boolean,
+    private val name: String,
+) {
     /** An input, how many pages had been shown before it, and how many retraces after the last of them or the input before it. */
     private class Given(val input: Input, val pages: Int, val retraces: Int)
 
@@ -33,6 +37,9 @@ class Recording private constructor(private val rows: List<List<String>>, privat
             }
         },
     )
+
+    /** After [playedOn]. */
+    val heard = mutableListOf<Sound>()
 
     private val inputs: List<Given> = buildList {
         var before = rows[0].cycle
@@ -59,22 +66,22 @@ class Recording private constructor(private val rows: List<List<String>>, privat
         return next.firstOrNull { rows[it][0] == "palette" && rows[it][2] == "255" }
     }
 
-    fun until(word: String): Recording = Recording(rows.take(rows.indexOfFirst { it[0] == word } + 1), startsInTheDark)
+    fun until(word: String): Recording = Recording(rows.take(rows.indexOfFirst { it[0] == word } + 1), startsInTheDark, name)
 
     /** With the first frame of the battle; what a computer does after it is a matter of time. */
     fun untilTheBattle(): Recording {
         val music = rows.indexOfLast { it[0] == "music" }
-        return Recording(rows.take((music until rows.size).first { rows[it][0] == "page" } + 1), startsInTheDark)
+        return Recording(rows.take((music until rows.size).first { rows[it][0] == "page" } + 1), startsInTheDark, name)
     }
 
     /** The dark page that begins the battle is already in the recording. */
     fun withoutTheBattle(): Recording = without(rows.indexOfLast { it[0] == "page" })
 
-    fun without(row: Int): Recording = Recording(rows.filterIndexed { n, _ -> n != row }, startsInTheDark)
+    fun without(row: Int): Recording = Recording(rows.filterIndexed { n, _ -> n != row }, startsInTheDark, name)
     fun with(row: Int, value: String): Recording =
-        Recording(rows.mapIndexed { n, it -> if (n == row) it.take(2) + value else it }, startsInTheDark)
+        Recording(rows.mapIndexed { n, it -> if (n == row) it.take(2) + value else it }, startsInTheDark, name)
     fun exchanged(row: Int): Recording =
-        Recording(rows.toMutableList().also { it[row] = rows[row + 1]; it[row + 1] = rows[row] }, startsInTheDark)
+        Recording(rows.toMutableList().also { it[row] = rows[row + 1]; it[row + 1] = rows[row] }, startsInTheDark, name)
     fun rowOf(word: String, number: Int): Int = rows.indices.filter { rows[it][0] == word }[number]
 
     /** What [machine] does with the recorded inputs, in the same words, until it has done as much or 200 s have passed. */
@@ -95,17 +102,19 @@ class Recording private constructor(private val rows: List<List<String>>, privat
             val sounds = machine.step(due)
             val isRecoloured = machine.brightness != brightness && machine.brightness <= 255
             // The original waits for a retrace between the two.
-            if (isRecoloured && Sound.Stop in sounds) seen += "$BRIGHTNESS${machine.brightness}"
+            if (isRecoloured && sounds.any { it is Sound.Stop }) seen += "$BRIGHTNESS${machine.brightness}"
             for (sound in sounds) {
+                heard += sound
                 seen += when (sound) {
                     is Sound.Effect -> "effect ${sound.number}"
                     is Sound.InFilm -> "effect ${sound.number}"
                     is Sound.Music -> "music ${sound.file}"
-                    is Sound.InFight, is Sound.StopChannel -> error("no battle was recorded here")
-                    Sound.Stop -> "stop"
+                    is Sound.StopChannel -> continue
+                    is Sound.InFight -> error("no battle was recorded here")
+                    is Sound.Stop -> "stop"
                 }
             }
-            if (isRecoloured && Sound.Stop !in sounds) seen += "$BRIGHTNESS${machine.brightness}"
+            if (isRecoloured && sounds.none { it is Sound.Stop }) seen += "$BRIGHTNESS${machine.brightness}"
             brightness = machine.brightness
             if (brightness > 0) isDark = false
             if (machine.flips != flips) since = 0
@@ -115,8 +124,10 @@ class Recording private constructor(private val rows: List<List<String>>, privat
         return words(seen)
     }
 
-    fun assertSameOn(machine: Machine) {
+    /** [sounds]: how many of them are in the [SoundLog] too. */
+    fun assertSameOn(machine: Machine, sounds: Int = Int.MAX_VALUE) {
         difference(playedOn(machine))?.let { fail(it) }
+        if (name in SoundLog.RECORDED) SoundLog(name).assertHas(heard, sounds)
     }
 
     /** The first difference with what was before it, or null. */
@@ -144,7 +155,7 @@ class Recording private constructor(private val rows: List<List<String>>, privat
             val text = GZIPInputStream(Original.capture("flow/$name.jsonl.gz").inputStream()).reader().readText()
             val rows = text.trim().lines().map { line -> line.trim('[', ']').split(", ").map { it.trim('"') } }
             val start = rows.indexOfFirst { it[0] == "page" && it[2] == blueByte }
-            return Recording(rows.drop(maxOf(start, 0)), startsInTheDark = start < 0)
+            return Recording(rows.drop(maxOf(start, 0)), startsInTheDark = start < 0, name)
         }
 
         private fun input(row: List<String>): Input? = when (row[0]) {

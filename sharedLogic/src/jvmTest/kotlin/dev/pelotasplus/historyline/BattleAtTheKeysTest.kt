@@ -7,6 +7,7 @@ import dev.pelotasplus.historyline.flow.BattleLoop
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
 import dev.pelotasplus.historyline.flow.MemoryStorage
+import dev.pelotasplus.historyline.flow.Sound
 import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.flow.View.Mode
@@ -49,7 +50,14 @@ class BattleAtTheKeysTest {
             machine.step(emptyList())
         }
 
-        fun wait(steps: Int, vararg inputs: Input) = repeat(steps) { machine.step(if (it == 0) inputs.toList() else emptyList()) }
+        val heard = mutableListOf<Sound>()
+
+        fun wait(steps: Int, vararg inputs: Input) = repeat(steps) { heard += machine.step(if (it == 0) inputs.toList() else emptyList()) }
+        fun heardOf(what: () -> Unit): List<Sound> {
+            heard.clear()
+            what()
+            return heard.toList()
+        }
         fun down(vararg scans: Int) = wait(20, *scans.map { Input.KeyDown(it) }.toTypedArray())
         fun up(vararg scans: Int) = wait(20, *scans.map { Input.KeyUp(it) }.toTypedArray())
         fun tap(scan: Int) {
@@ -249,6 +257,29 @@ class BattleAtTheKeysTest {
     }
 
     @Test
+    fun musicAndEffectsAreTurnedOffAndOn() {
+        val table = Table(48)
+        val cursor = Sound.Effect(4, 11, 220)
+        assertEquals(listOf<Sound>(cursor), table.heardOf { table.tap(Player.ONE.right) })
+        assertEquals(listOf<Sound>(Sound.Stop(4)), table.heardOf { table.tap(F2) })
+        table.wait(60)
+        assertEquals(emptyList(), table.heardOf { table.tap(F3) })
+        table.wait(60)
+        assertEquals(emptyList(), table.heardOf { table.tap(Player.ONE.right) })
+        table.tap(F3)
+        table.wait(60)
+        assertEquals(listOf<Sound>(cursor), table.heardOf { table.tap(Player.ONE.left) })
+        table.tap(F3)
+        for (player in Player.entries) table.end(player)
+        table.tap(D)
+        table.tap(FIVE)
+        val loaded = loaded(Original.files, SavedGame.from(table.storage.read("05.DAT"))!!, table.battle.settings, Chance(1, 281))!!
+        assertEquals(false to false, loaded.hasMusic to loaded.hasEffects)
+        table.wait(60)
+        assertEquals(listOf<Sound>(table.battle.music), table.heardOf { table.tap(F2) })
+    }
+
+    @Test
     fun aGameIsSaved() {
         val table = Table(48)
         table.end(Player.ONE)
@@ -294,6 +325,8 @@ class BattleAtTheKeysTest {
 
     private companion object {
         const val F1 = 0x3B
+        const val F2 = 0x3C
+        const val F3 = 0x3D
         const val D = 0x20
         const val FIVE = 6
         const val ZERO = 0x0B
