@@ -61,3 +61,5 @@ internal class TimesFont(letters: ByteArray, widths: ByteArray) {
         const val LF: Byte = 10
     }
 }
+
+internal fun timesFonts(files: GameFiles) = listOf(8, 10, 12).map { TimesFont(files.read("times_$it.new"), files.read("times_$it.chr")) }

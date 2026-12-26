@@ -10,6 +10,7 @@ internal class ColumnLayout(
     private val items: List<Picture>,
     private val across: Int,
     before: Rest,
+    private val end: Int,
 ) {
     /** What the original forgets to reset: the next text begins with it. */
     class Rest(val align: Char = 'L', val blank: Int = 0, val isSkipping: Boolean = false)
@@ -26,6 +27,7 @@ internal class ColumnLayout(
 
     /** After each row, that of the end included. */
     val rests = mutableListOf<Rest>()
+    val programs = mutableMapOf<Int, Int>()
 
     private var at = 0
     private var font = fonts[0]
@@ -51,12 +53,13 @@ internal class ColumnLayout(
         beside.forEach { it.rowsLeft-- }
         beside.removeAll { it.rowsLeft <= 0 }
         when (program) {
-            END -> Unit
+            end -> Unit
             in 9100..9199 -> side = when (program) { 9101 -> Side.MIDDLE; 9102 -> Side.RIGHT; else -> Side.LEFT }
             in 9200..9298 -> place(items.getOrNull(program - 9200) ?: throw ImportException("A newspaper is damaged."))
         }
         rests += Rest(align, blank, isSkipping)
-        return program != END
+        if (program != 0) programs[row + 1] = program
+        return program != end
     }
 
     private fun place(picture: Picture) {
@@ -261,7 +264,6 @@ internal class ColumnLayout(
         const val GAP = 1
         const val BLANK = 0x20
         const val HYPHEN = 0x2D
-        const val END = 9999
 
         /** A line holds no more. */
         const val MOST_SIGNS = 80

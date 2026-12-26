@@ -13,13 +13,12 @@ internal class Newspaper(files: GameFiles, number: Int, before: ColumnLayout.Res
     val music: String = "txt/zwtxt${record.u8(5) + 1}.adl"
     val column = Column(
         files.read("$name.txt"),
-        FONTS.map { TimesFont(files.read("times_$it.new"), files.read("times_$it.chr")) },
+        timesFonts(files),
         if (hasPictures) files.pictures("$name.dat") else emptyList(),
         COLUMN_WIDTH, INK, before,
     )
 
     private companion object {
-        val FONTS = listOf(8, 10, 12)
         const val COLUMN_WIDTH = 0x118
         const val INK = 0x10
 

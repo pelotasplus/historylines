@@ -10,6 +10,7 @@ internal class Column(
     width: Int,
     ink: Int,
     before: ColumnLayout.Rest = ColumnLayout.Rest(),
+    end: Int = 9999,
 ) {
     private val across = width + MARGIN
     private val pixels: ShortArray
@@ -17,13 +18,17 @@ internal class Column(
     /** How many can come up until the text says that it ends. */
     val rows: Int
 
+    /** What the text asks for when so many rows have come up, that of the end included. */
+    val programs: Map<Int, Int>
+
     /** By the number of rows that have come up. */
     private val rests: List<ColumnLayout.Rest>
 
     init {
-        val layout = ColumnLayout(text, fonts, pictures, across, before)
+        val layout = ColumnLayout(text, fonts, pictures, across, before, end)
         rows = layout.run()
         rests = listOf(before) + layout.rests
+        programs = layout.programs
         pixels = ShortArray(across * rows) { NOTHING }
         for (placed in layout.pictures) for ((i, value) in placed.picture.pixels.withIndex()) {
             dot(placed.x + i % placed.picture.width, placed.y + i / placed.picture.width, value.toInt() and 0xFF)
@@ -38,12 +43,12 @@ internal class Column(
     fun row(y: Int): IntArray = IntArray(across) { pixels[y * across + it].toInt() and 0xFFFF }
 
     /** The window shows [first] and the [height] - 1 rows after it, if there are any. */
-    fun draw(page: Framebuffer, first: Int, left: Int, top: Int, height: Int) {
+    fun draw(page: ByteArray, first: Int, left: Int, top: Int, height: Int) {
         for (y in maxOf(first, 0) until minOf(first + height, rows)) {
             val to = (top + y - first) * Framebuffer.WIDTH + left
             for (x in 0 until minOf(across, Framebuffer.WIDTH - left)) {
                 val value = pixels[y * across + x]
-                if (value != NOTHING) page.pixels[to + x] = value.toByte()
+                if (value != NOTHING) page[to + x] = value.toByte()
             }
         }
     }

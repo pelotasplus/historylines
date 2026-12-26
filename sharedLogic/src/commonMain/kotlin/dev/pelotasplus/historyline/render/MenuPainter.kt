@@ -17,33 +17,6 @@ import dev.pelotasplus.historyline.data.screen
 internal class MenuPainter(files: GameFiles) {
     enum class Ground(val file: String) { MENU("mnutit.iff"), BEST("mnuscore.iff"), COUNTRY("mnufahn.iff") }
 
-    private class Letters(files: GameFiles, name: String, private val gap: Int) {
-        private val pictures = files.pictures(name)
-
-        fun width(text: ByteArray): Int = text.sumOf { sign -> number(sign)?.let { pictures[it].width + gap } ?: 0 }
-
-        fun write(to: Framebuffer, x: Int, y: Int, text: ByteArray, colour: Int = 0) {
-            var at = x
-            for (sign in text) {
-                val number = number(sign) ?: continue
-                to.draw(pictures[number], at, if (number in RAISED) y - 6 else y, colour)
-                at += pictures[number].width + gap
-            }
-        }
-
-        private fun number(sign: Byte): Int? = when (val c = sign.toInt().toChar()) {
-            in '0'..'9' -> c - '0'
-            in 'A'..'Z' -> c - 'A' + 10
-            in 'a'..'z' -> c - 'a' + 10
-            else -> SIGNS.indexOf(c).takeIf { it >= 0 }?.plus(36)
-        }
-
-        private companion object {
-            const val SIGNS = "!?-.$%&#[] "
-            val RAISED = 36..43
-        }
-    }
-
     val data = MenuData(files.read("mnudata.dat"))
     val levels: List<Level> = levels(files.read("codes.dat"))
 
@@ -148,7 +121,7 @@ internal class MenuPainter(files: GameFiles) {
         to.draw(flag, 0x58, 0x37)
     }
 
-    private fun writeNarrowInTheMiddle(to: Framebuffer, y: Int, text: ByteArray) = narrow.write(to, 0xA0 - narrow.width(text) / 2, y, text)
+    private fun writeNarrowInTheMiddle(to: Framebuffer, y: Int, text: ByteArray) = narrow.writeInTheMiddle(to, y, text)
 
     fun askName(to: Framebuffer, level: Int) {
         ground(to, Ground.BEST)
@@ -180,7 +153,7 @@ internal class MenuPainter(files: GameFiles) {
 
     fun width(text: ByteArray): Int = big.width(text)
 
-    fun writeInTheMiddle(to: Framebuffer, y: Int, text: ByteArray) = big.write(to, 0xA0 - big.width(text) / 2, y, text)
+    fun writeInTheMiddle(to: Framebuffer, y: Int, text: ByteArray) = big.writeInTheMiddle(to, y, text)
 
     companion object {
         /** The first letter of the code in its item's text. */

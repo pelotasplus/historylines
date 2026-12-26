@@ -39,7 +39,7 @@ internal class Papers(private val files: GameFiles, private val films: Films) {
             ticks = 0
             controls.key = null
             page.show(paper.page)
-            paper.column.draw(page, rows - WINDOW, LEFT, TOP, WINDOW)
+            paper.column.draw(page.pixels, rows - WINDOW, LEFT, TOP, WINDOW)
             flip()
             untilTicks(TICKS_A_ROW)
             when (controls.key?.scan) {
