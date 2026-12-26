@@ -41,10 +41,10 @@ class Animation(data: ByteArray) {
 
     val size: Int get() = frames.size
 
-    /** [screen] holds 320 by 200 pixels. */
-    fun apply(frame: Int, screen: ByteArray) {
+    /** [screen] holds 320 by 200 pixels; the picture is moved by [left]. */
+    fun apply(frame: Int, screen: ByteArray, left: Int = 0) {
         for (run in frames[frame]) {
-            for ((i, b) in run.bytes.withIndex()) screen[run.start + 4 * i] = b
+            for ((i, b) in run.bytes.withIndex()) screen[left + run.start + 4 * i] = b
         }
     }
 

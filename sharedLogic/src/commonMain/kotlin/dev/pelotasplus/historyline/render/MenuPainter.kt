@@ -4,13 +4,13 @@ import dev.pelotasplus.historyline.data.Best
 import dev.pelotasplus.historyline.data.Box
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.Level
-import dev.pelotasplus.historyline.data.Library
 import dev.pelotasplus.historyline.data.MenuData
 import dev.pelotasplus.historyline.data.MenuItem
 import dev.pelotasplus.historyline.data.Picture
 import dev.pelotasplus.historyline.data.Point
 import dev.pelotasplus.historyline.data.Screen
 import dev.pelotasplus.historyline.data.levels
+import dev.pelotasplus.historyline.data.pictures
 import dev.pelotasplus.historyline.data.screen
 
 /** The pages, questions and lists of the menu; the numbers are those of THE MAIN MENU in historyline.chani. */
@@ -49,6 +49,7 @@ internal class MenuPainter(files: GameFiles) {
 
     private val big = Letters(files, "mnuchr18.lib", 0)
     private val middle = Letters(files, "mnuchr14.lib", 3)
+    private val narrow = Letters(files, "mnuchr14.lib", 2)
     private val small = Letters(files, "mnuchr8.lib", 1)
     private val icons = files.pictures("mnuicon.lib")
     private val flags = files.pictures("mnufahn.lib")
@@ -140,6 +141,23 @@ internal class MenuPainter(files: GameFiles) {
         writeInTheMiddle(to, 0x69, data.texts[12])
     }
 
+    fun newUnits(to: Framebuffer, title: ByteArray, date: ByteArray, flag: Picture) {
+        ground(to, Ground.COUNTRY)
+        writeNarrowInTheMiddle(to, 0x0C, title)
+        writeNarrowInTheMiddle(to, 0xAE, date)
+        to.draw(flag, 0x58, 0x37)
+    }
+
+    private fun writeNarrowInTheMiddle(to: Framebuffer, y: Int, text: ByteArray) = narrow.write(to, 0xA0 - narrow.width(text) / 2, y, text)
+
+    fun askName(to: Framebuffer, level: Int) {
+        ground(to, Ground.BEST)
+        writeInTheMiddle(to, 6, "[${levels[level].code}]".encodeToByteArray())
+        for ((n, y) in listOf(0x3C, 0x55, 0x6E).withIndex()) {
+            writeNarrowInTheMiddle(to, y, data.texts[1 + n])
+        }
+    }
+
     fun best(to: Framebuffer, level: Int, list: List<Best>) {
         ground(to, Ground.BEST)
         writeInTheMiddle(to, 6, "[${levels[level].code}]".encodeToByteArray())
@@ -170,7 +188,5 @@ internal class MenuPainter(files: GameFiles) {
         private const val LINE = 0x18
         private const val TEXT_X = 0x26
         private const val TEXT_Y = 2
-
-        private fun GameFiles.pictures(library: String): List<Picture> = Library(read(library)).pictures()
     }
 }

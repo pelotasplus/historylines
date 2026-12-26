@@ -78,6 +78,7 @@ class Recording private constructor(private val rows: List<List<String>>) {
             for (sound in machine.step(due)) {
                 seen += when (sound) {
                     is Sound.Effect -> "effect ${sound.number}"
+                    is Sound.InFilm -> "effect ${sound.number}"
                     is Sound.Music -> "music ${sound.file}"
                     Sound.Stop -> "stop"
                 }

@@ -106,6 +106,7 @@ internal class Frames private constructor(private val name: String, private val 
 
     private fun Sound.row(): List<String> = when (this) {
         is Sound.Effect -> listOf("effect", "$number")
+        is Sound.InFilm -> listOf("effect", "$number")
         is Sound.Music -> listOf("music", file)
         Sound.Stop -> listOf("stop")
     }

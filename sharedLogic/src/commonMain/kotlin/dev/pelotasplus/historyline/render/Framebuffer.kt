@@ -21,6 +21,23 @@ class Framebuffer {
         }
     }
 
+    /** Its middle at [x], [y], as large as in the file at a [scale] of 0x100 and smaller at more (draw_scaled). */
+    fun drawScaled(picture: Picture, x: Int, y: Int, scale: Int) {
+        val key = picture.key.toByte()
+        val wide = (picture.width shl 16) / scale shr 8 and 0xFF
+        val high = (picture.height shl 16) / scale shr 8 and 0xFF
+        var toX = x - wide / 2 + wide
+        for (column in (picture.width - 1 shl 8) downTo 0 step scale) {
+            var toY = y - high / 2 + high
+            for (row in (picture.height - 1 shl 8) downTo 0 step scale) {
+                val value = picture.pixels[(row shr 8) * picture.width + (column shr 8)]
+                if (value != key && toX in 0 until WIDTH && toY in 0 until HEIGHT) pixels[toY * WIDTH + toX] = value
+                toY--
+            }
+            toX--
+        }
+    }
+
     /** Every second pixel of every second row. */
     fun drawHalf(picture: Picture, x: Int, y: Int, base: Int) {
         for (row in 0 until picture.height / 2) for (column in 0 until (picture.width + 1) / 2) {

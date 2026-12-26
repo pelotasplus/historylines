@@ -2,7 +2,6 @@ package dev.pelotasplus.historyline.render
 
 import dev.pelotasplus.historyline.data.DosProgram
 import dev.pelotasplus.historyline.data.GameFiles
-import dev.pelotasplus.historyline.data.Library
 import dev.pelotasplus.historyline.data.Picture
 import dev.pelotasplus.historyline.data.Screen
 import dev.pelotasplus.historyline.data.SmallFont
@@ -10,6 +9,7 @@ import dev.pelotasplus.historyline.data.UnitType
 import dev.pelotasplus.historyline.data.dosLetters
 import dev.pelotasplus.historyline.data.gameTexts
 import dev.pelotasplus.historyline.data.names
+import dev.pelotasplus.historyline.data.pictures
 import dev.pelotasplus.historyline.data.screen
 
 /** The pictures, texts and colours of the battle screens, see THE BATTLE SCREENS in historyline.chani. */
@@ -88,12 +88,5 @@ internal class BattleArt(files: GameFiles, isWinter: Boolean) {
         private const val BIG_UNIT = 0x40
 
         fun sideColour(side: Int) = if (side == 1) 0x30 else 0x20
-
-        private fun GameFiles.pictures(library: String): List<Picture> = Library(read(library)).pictures()
-
-        private fun GameFiles.pictures(names: String, library: String): List<Picture> {
-            val byName = pictures(library).associateBy { it.name }
-            return names(read(names)).map(byName::getValue)
-        }
     }
 }

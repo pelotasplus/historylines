@@ -18,6 +18,9 @@ import kotlin.coroutines.resume
 sealed interface Sound {
     data class Effect(val number: Int) : Sound
     data class Music(val file: String) : Sound
+
+    /** A sound of a film's own library. */
+    data class InFilm(val number: Int, val times: Int, val volume: Int) : Sound
     data object Stop : Sound
 }
 
@@ -73,21 +76,23 @@ internal class Scene(val controls: Controls) {
         isRecoloured = true
     }
 
-    suspend fun fadeIn() = fade { it }
+    suspend fun fadeIn() = fade(0..0xFC step 4)
 
-    suspend fun fadeOut() = fade { Palette.AT_ONCE - it }
+    suspend fun fadeOut() = fade(0xFF downTo 3 step 4)
 
-    /** The original sets 256 colours, one a line of the picture, 64 times over; a retrace has 400 such lines. */
-    private suspend fun fade(brightnessAt: (Int) -> Int) {
-        for (n in 1..FADE) {
-            brightness(brightnessAt(4 * (n * 400 / 256 - 1)))
+    /** The original sets 256 colours for each step, one a line of the picture; a retrace has 400 such lines. */
+    suspend fun fade(steps: Iterable<Int>) {
+        val all = steps.toList()
+        for (n in 1..(all.size * 256 + 399) / 400) {
+            brightness(all[minOf(n * 400 / 256, all.size) - 1])
             retrace()
         }
     }
 
-    suspend fun stopMusic() {
+    /** The music fades; the greater [slowness], the longer. */
+    suspend fun stopMusic(slowness: Int = 4) {
         play(Sound.Stop)
-        if (hasMusic) retraces(MUSIC_FADE)
+        if (hasMusic) retraces(7 * slowness + 7)
         hasMusic = false
     }
 
@@ -104,8 +109,6 @@ internal class Scene(val controls: Controls) {
     }
 
     private companion object {
-        const val FADE = 41
-        const val MUSIC_FADE = 35
         const val LOOK = 6
     }
 }

@@ -91,6 +91,14 @@ private fun planes(stored: Bytes, width: Int, height: Int, stride: Int, each: In
     return out
 }
 
+internal fun GameFiles.pictures(library: String): List<Picture> = Library(read(library)).pictures()
+
+/** Those of [library] in the order of the file [names]. */
+internal fun GameFiles.pictures(names: String, library: String): List<Picture> {
+    val byName = pictures(library).associateBy { it.name }
+    return names(read(names)).map(byName::getValue)
+}
+
 /** Named items; not all libraries hold pictures. */
 internal class Library(data: ByteArray) {
     private class Entry(val name: String, val start: Int)
