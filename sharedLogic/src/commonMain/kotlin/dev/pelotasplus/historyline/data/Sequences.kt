@@ -40,8 +40,8 @@ internal class SequenceParts(files: GameFiles) {
     val grounds: List<Ground>
     val effects: List<Effect>
 
-    private val library = Library(files.read("seq/seq.dat"))
-    private val figures = Library(files.read("lib/fight.dat"))
+    private val library by lazy { Library(files.read("seq/seq.dat")) }
+    private val figures by lazy { Library(files.read("lib/fight.dat")) }
     private val sequences = mutableMapOf<String, EventList>()
     private val pictures = mutableMapOf<String, Picture>()
 
