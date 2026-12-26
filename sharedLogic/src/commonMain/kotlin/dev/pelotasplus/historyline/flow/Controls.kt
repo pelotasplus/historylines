@@ -105,6 +105,9 @@ internal class Controls(keyTables: Bytes) : BattleInput {
             pending.clear()
         }
 
+    /** Whether a key that nobody takes is gone at the next tick. */
+    var losesKeys = false
+
     val isAny: Boolean get() = key != null || players.any { it.fire } || leftButton || rightButton
 
     fun clear() {
@@ -180,13 +183,18 @@ internal class Controls(keyTables: Bytes) : BattleInput {
     }
 
     private fun letGo() {
-        clear()
+        forget()
         isLost = true
+        pointer = null
+    }
+
+    /** What is still down counts only when it is pressed again. */
+    fun forget() {
+        clear()
         down.clear()
         wentDown.clear()
         pending.clear()
         held = null
-        pointer = null
         for (button in listOf(left, right)) {
             button.isDown = false
             button.wentDown = false
@@ -194,6 +202,7 @@ internal class Controls(keyTables: Bytes) : BattleInput {
     }
 
     fun tick() {
+        if (losesKeys) key = null
         if (pending.isEmpty()) repeatHeld()
         else if (!isTyping || key == null) key = pending.removeFirst().let(::keyOf)
         leftButton = leftButton || left.isDown || left.wentDown
