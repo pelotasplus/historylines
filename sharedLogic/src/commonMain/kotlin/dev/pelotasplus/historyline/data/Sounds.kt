@@ -1,7 +1,13 @@
 package dev.pelotasplus.historyline.data
 
 /** Music or an effect for the AdLib; the events of [track] are in MUSIC of historyline.chani. */
-class Tune(val header: ByteArray, val track: ByteArray)
+class Tune(val header: ByteArray, val track: ByteArray) {
+    /** In ticks, by the count of its composer: 0.6 s in the music of the intro. */
+    val second: Int get() = Bytes(header).u16(6)
+
+    /** The period of a tick in 1/1193182 s. */
+    val tempo: Int get() = Bytes(header).u16(8)
+}
 
 /** Signed 8-bit samples: [once] of them, then [repeat] again and again. */
 class Sample(val rate: Int, val once: Int, val repeat: Int, val pcm: ByteArray)

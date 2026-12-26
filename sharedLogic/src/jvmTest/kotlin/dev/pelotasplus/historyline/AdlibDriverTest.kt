@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class AdlibDriverTest {
     private class Write(val tick: Long, val register: Int, val value: Int, val seconds: Double)
@@ -43,6 +44,7 @@ class AdlibDriverTest {
             "silence" -> stop(row.int(3))
             "music" -> playMusic(SoundLog.tuneOf(row.text(3)), row.int(4), row.int(5))
             "stop" -> stopMusic(row.int(3))
+            "loop" -> loopMusic(row.int(3), row.int(4))
             else -> fadeStep()
         }
     }
@@ -51,7 +53,7 @@ class AdlibDriverTest {
     fun writesWhatTheOriginalWrites() {
         for (name in SoundLog.RECORDED) {
             val log = SoundLog(name)
-            val theirs = log.rows.dropWhile { it.kind !in CALLS }.filter { it.kind == "opl" }
+            val theirs = log.rows.dropWhile { it.kind !in CALLS }.filter { it.kind == "opl" }.withoutSecondSilence()
             val ours = Played(log).writes
             assertTrue(theirs.size in 100..ours.size, "$name: ${theirs.size} and ${ours.size}")
             for ((n, row) in theirs.withIndex()) {
@@ -64,6 +66,13 @@ class AdlibDriverTest {
             assertTrue(late.min() >= -TWO_TICKS, "$name: ${late.min()}")
             assertTrue(late.count { it > TWO_TICKS } < theirs.size / 20, "$name: ${late.count { it > TWO_TICKS }} of ${theirs.size}")
         }
+    }
+
+    /** A program that ends silences the chip once more. */
+    private fun List<SoundLog.Row>.withoutSecondSilence(): List<SoundLog.Row> {
+        fun writes(rows: List<SoundLog.Row>) = rows.map { it.int(2) to it.int(3) }
+        val last = writes(takeLast(SILENCE))
+        return if (last.first() == 1 to 0 && last == writes(dropLast(SILENCE).takeLast(SILENCE))) dropLast(SILENCE) else this
     }
 
     @Test
@@ -101,6 +110,40 @@ class AdlibDriverTest {
         assertEquals(chips[0].toList(), chips[1].toList())
     }
 
+    /** The seconds at which the menu's music, 140 seconds of 0.6 s, sets all its instruments. */
+    private fun beginnings(loop: AdlibDriver.() -> Unit): List<Int> {
+        var instruments = 0
+        val driver = AdlibDriver { register, value -> if (register == 1 && value == 0x20) instruments++ }
+        driver.playMusic(SoundLog.tuneOf("mnu.adl"), 0)
+        driver.loop()
+        return (0 until 200 * TICKS_A_SECOND).filter {
+            instruments = 0
+            driver.tick()
+            instruments >= SoundLog.tuneOf("mnu.adl").header[2]
+        }.map { it / TICKS_A_SECOND }
+    }
+
+    @Test
+    fun theMusicGoesRoundBetweenTwoPlaces() = assertEquals(listOf(0, 60, 114, 168), beginnings { loopMusic(10, 100) })
+
+    @Test
+    fun aLoopBeyondTheEndIsNone() {
+        assertEquals(listOf(0, 84, 168), beginnings {})
+        assertEquals(listOf(0, 84, 168), beginnings { loopMusic(10, 141) })
+    }
+
+    @Test
+    fun aSecondPieceHasNoLoopOfTheFirst() = assertEquals(
+        listOf(0, 84, 168),
+        beginnings {
+            loopMusic(10, 100)
+            playMusic(SoundLog.tuneOf("mnu.adl"), 0)
+        },
+    )
+
+    @Test
+    fun aLoopWithoutMusicIsNone() = AdlibDriver { _, _ -> fail() }.loopMusic(1, 2)
+
     private fun AdlibDriver.stepsOfItsFade(): Int {
         var steps = 0
         while (isFading) {
@@ -111,10 +154,12 @@ class AdlibDriverTest {
     }
 
     private companion object {
-        val CALLS = setOf("tune", "start", "silence", "music", "stop", "fade")
+        val CALLS = setOf("tune", "start", "silence", "music", "stop", "loop", "fade")
+        const val TICKS_A_SECOND = 700
         const val TIMER = 1_193_182.0
         const val CYCLES = 10_000_000.0
-        const val MOST_TICKS_LATER = 50_000
+        const val SILENCE = 20
+        const val MOST_TICKS_LATER = 200_000
 
         /** The original may be later: the PC misses ticks while the game keeps the interrupts off. */
         const val TWO_TICKS = 2 * 0x1843 / TIMER

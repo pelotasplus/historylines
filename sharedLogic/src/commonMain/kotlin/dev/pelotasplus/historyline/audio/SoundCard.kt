@@ -63,6 +63,7 @@ class SoundCard {
                 fadePhase = 0
                 driver.playMusic(order.tune, order.fade)
             }
+            is SoundOrder.LoopMusic -> driver.loopMusic(order.from, order.to)
             is SoundOrder.StopMusic -> {
                 fadePhase = 0
                 driver.stopMusic(order.fade)
@@ -80,5 +81,8 @@ class SoundCard {
 }
 
 /** What is left of orders that could not be heard: no effects, and the last word about the music. */
-fun List<SoundOrder>.stillWanted(): List<SoundOrder> =
-    filterIsInstance<SoundOrder.Silence>() + listOfNotNull(lastOrNull { it is SoundOrder.PlayMusic || it is SoundOrder.StopMusic })
+fun List<SoundOrder>.stillWanted(): List<SoundOrder> {
+    val last = indexOfLast { it is SoundOrder.PlayMusic || it is SoundOrder.StopMusic }
+    val loop = drop(last + 1).lastOrNull { it is SoundOrder.LoopMusic }.takeIf { getOrNull(last) !is SoundOrder.StopMusic }
+    return filterIsInstance<SoundOrder.Silence>() + listOfNotNull(getOrNull(last), loop)
+}

@@ -22,8 +22,17 @@ sealed interface Sound {
     /** It rises for [fade] tenths of a second. */
     data class Music(val file: String, val fade: Int = 0) : Sound
 
-    /** [number] in the films' library. Samples have the channels 0 to 7; on any other they are not heard. */
-    data class InFilm(val channel: Int, val number: Int, val times: Int, val volume: Int) : Sound
+    /** From now on the music goes round between these seconds of its own count, see Tune.second. */
+    data class LoopMusic(val from: Int, val to: Int) : Sound
+
+    /** [number] in the library [file]. Samples have the channels 0 to 7; on any other they are not heard. */
+    data class InFilm(
+        val channel: Int,
+        val number: Int,
+        val times: Int,
+        val volume: Int,
+        val file: String = "zwi/zwi.sfx",
+    ) : Sound
 
     /** An effect of a battle sequence, see SequenceParts.effects; [volume] up to 255. */
     data class InFight(val channel: Int, val effect: Int, val volume: Int, val times: Int) : Sound
@@ -60,6 +69,10 @@ internal class Scene(val controls: Controls) {
     var next: Continuation<Unit>? = null
     private var hasMusic = false
 
+    /** In retraces. */
+    var time = 0L
+        private set
+
     fun play(sound: Sound) {
         sounds += sound
         if (sound is Sound.Music) hasMusic = true
@@ -67,6 +80,7 @@ internal class Scene(val controls: Controls) {
 
     private suspend fun retrace(): Unit = suspendCoroutineUninterceptedOrReturn {
         next = it
+        time++
         COROUTINE_SUSPENDED
     }
 

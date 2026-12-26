@@ -33,7 +33,7 @@ internal class SoundLog(private val name: String) {
                     val startsOthers = calls.getOrNull(n + 1)?.let { it.kind == "start" && it.long(2) - row.long(2) < AT_ONCE } == true
                     "silence ${row.int(3)} $startsOthers"
                 }
-                "tune", "sample", "music", "stop" -> "${row.text(0)} ${row.cells.drop(3).joinToString(" ")}"
+                "tune", "sample", "music", "stop", "loop" -> "${row.text(0)} ${row.cells.drop(3).joinToString(" ")}"
                 else -> null
             }
         }
@@ -47,10 +47,11 @@ internal class SoundLog(private val name: String) {
     private fun words(sound: Sound): String? = when (sound) {
         is Sound.Effect -> "tune ${sound.channel} mnu.afx ${sound.number} ${sound.volume} 1"
         is Sound.Music -> "music ${sound.file} ${sound.fade} 255"
-        is Sound.InFilm -> if (sound.channel < 8) "sample ${sound.channel} zwi/zwi.sfx ${sound.number} ${sound.volume} ${sound.times} 512" else null
+        is Sound.InFilm -> if (sound.channel < 8) "sample ${sound.channel} ${sound.file} ${sound.number} ${sound.volume} ${sound.times} 512" else null
         is Sound.InFight -> effects[sound.effect].let {
             "sample ${sound.channel} fx/${it.sample.trim().lowercase()}.sfx 0 ${sound.volume} ${sound.times} ${it.rate}"
         }
+        is Sound.LoopMusic -> "loop ${sound.from} ${sound.to}"
         is Sound.StopChannel -> "silence ${sound.channel} ${sound.startsOthers}"
         is Sound.Stop -> "stop ${sound.fade}"
     }
@@ -59,11 +60,12 @@ internal class SoundLog(private val name: String) {
         /** In cycles. */
         private const val AT_ONCE = 1000
         private val effects by lazy { SequenceParts(Original.files).effects }
+        val SHOWS = listOf("show-intro", "show-extro", "show-intro-esc", "show-intro-esc-bang", "show-intro-esc-scroll", "show-extro-esc")
         val RECORDED = listOf(
             "menu", "flow-code", "way-name", "way-won", "way-destroyed", "way-lost", "way-paper-21", "way-new-14",
             "scenes-a", "scenes-b", "battle-keys", "battle-turn", "battle-depot", "battle-fight", "battle-fight-sea",
             "battle-fight-last", "sound-many",
-        )
+        ) + SHOWS
         private val items = mutableMapOf<String, List<ByteArray>>()
 
         private fun item(file: String, number: Int) = synchronized(items) {

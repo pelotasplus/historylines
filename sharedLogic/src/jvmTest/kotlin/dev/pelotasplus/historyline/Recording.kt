@@ -8,7 +8,7 @@ import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import kotlin.test.fail
 
-private fun hash(pixels: ByteArray): String =
+internal fun hash(pixels: ByteArray): String =
     MessageDigest.getInstance("SHA-1").digest(pixels).joinToString("") { "%02x".format(it) }
 
 private val blueByte by lazy { hash(screen(Original.loaded("bb.iff")).pixels) }
@@ -110,7 +110,7 @@ class Recording private constructor(
                     is Sound.InFilm -> "effect ${sound.number}"
                     is Sound.Music -> "music ${sound.file}"
                     is Sound.StopChannel -> continue
-                    is Sound.InFight -> error("no battle was recorded here")
+                    is Sound.LoopMusic, is Sound.InFight -> error("no battle was recorded here")
                     is Sound.Stop -> "stop"
                 }
             }
@@ -158,7 +158,7 @@ class Recording private constructor(
             return Recording(rows.drop(maxOf(start, 0)), startsInTheDark = start < 0, name)
         }
 
-        private fun input(row: List<String>): Input? = when (row[0]) {
+        fun input(row: List<String>): Input? = when (row[0]) {
             "key" -> key(row[2], row[3] == "down")
             "mouse" -> Input.Pointer(row[2].toInt(), row[3].toInt())
             "button" -> Input.Button(row[2] == "Right", row[3] == "down")

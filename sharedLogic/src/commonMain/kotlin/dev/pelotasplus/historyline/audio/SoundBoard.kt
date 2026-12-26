@@ -18,6 +18,7 @@ sealed interface SoundOrder {
     data object Start : SoundOrder
     data class Silence(val channel: Int) : SoundOrder
     class PlayMusic(val tune: Tune, val fade: Int) : SoundOrder
+    data class LoopMusic(val from: Int, val to: Int) : SoundOrder
     data class StopMusic(val fade: Int) : SoundOrder
 }
 
@@ -35,7 +36,8 @@ class SoundBoard(private val files: GameFiles) {
             SoundOrder.Start,
         )
         is Sound.Music -> listOf(SoundOrder.PlayMusic(tunesOf(sound.file).single(), sound.fade))
-        is Sound.InFilm -> play(sound.channel, "zwi/zwi.sfx", sound.number, sound.volume, sound.times, SampleMixer.ONE_BY_ONE)
+        is Sound.LoopMusic -> listOf(SoundOrder.LoopMusic(sound.from, sound.to))
+        is Sound.InFilm -> play(sound.channel, sound.file, sound.number, sound.volume, sound.times, SampleMixer.ONE_BY_ONE)
         is Sound.InFight -> effects[sound.effect].let {
             play(sound.channel, "fx/${it.sample.trim().lowercase()}.sfx", 0, sound.volume, sound.times, it.rate)
         }

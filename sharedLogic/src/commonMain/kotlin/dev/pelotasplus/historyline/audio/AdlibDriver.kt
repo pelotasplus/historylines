@@ -20,6 +20,12 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
             level = other.level
             note = other.note
         }
+
+        fun copyAllFrom(other: Voice) {
+            copyFrom(other)
+            volume = other.volume
+            owner = other.owner
+        }
     }
 
     private class Track {
@@ -49,6 +55,7 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
     private var owner = 0
     private var tempo = 0
     private var fade: Fade? = null
+    private var loop: Loop? = null
 
     /** The period of [tick], in 1/1193182 s. */
     val timer: Int get() = if (tempo == 0) FIRST_TIMER else tempo
@@ -62,6 +69,9 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
     private class Fade(val from: Int, val to: Int, val steps: Int, val isEnd: Boolean) {
         var step = 0
     }
+
+    /** Places in the track, and what the voices are at the first. */
+    private class Loop(val from: Int, val to: Int, val voices: List<Voice>)
 
     // ---- what the game asks for
 
@@ -87,12 +97,55 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
 
     fun playMusic(tune: Tune, fade: Int, volume: Int = FULL) {
         music.prepare(tune, times = 0)
+        loop = null
         isMusicOn = true
         music.volume = if (fade == 0) volume else 0
         start(MUSIC)
         if (fade == 0) setMusicVolume(volume)
         musicVolume = volume
         this.fade = if (fade == 0) null else Fade(0, volume, fade, isEnd = false)
+    }
+
+    /** In seconds of the piece's own count. Nothing changes if it has not that many. */
+    fun loopMusic(from: Int, to: Int) {
+        val tune = music.tune
+        if (!isMusicOn || tune == null) return
+        val kept = List(VOICES) { Voice() }
+        for (voice in kept.take(tune.voices)) voice.volume = musicVolume
+        var p = 0
+        var time = 0
+        fun walk(second: Int, isKept: Boolean): Int? {
+            while (time < second * tune.second) {
+                val event = tune.track.getOrNull(p++)?.let { it.toInt() and 0xFF } ?: return null
+                val voice = kept[(event and 15).coerceAtMost(VOICES - 1)]
+                when (event shr 4) {
+                    0 -> time += (event and 15 shl 8 or tune.track.u8(p++)) shl 7
+                    1 -> {
+                        if (isKept) voice.note = tune.track.u16(p)
+                        p += 2
+                    }
+                    2 -> if (isKept) voice.note = voice.note and 0xDFFF
+                    3 -> {
+                        if (isKept) voice.level = tune.track.u8(p)
+                        p++
+                    }
+                    4 -> {
+                        if (isKept) {
+                            voice.instrument = tune.track.copyOfRange(p, p + INSTRUMENT)
+                            voice.owner = MUSIC
+                        }
+                        p += INSTRUMENT
+                    }
+                    6 -> p += 2
+                    7 -> p = if (event == END) return null else p + 1 + tune.track.u8(p)
+                    else -> time += event and 0x7F
+                }
+            }
+            return p
+        }
+        val start = walk(from, isKept = true) ?: return
+        val end = walk(to, isKept = false) ?: return
+        loop = Loop(start, end, kept)
     }
 
     fun stopMusic(fade: Int) {
@@ -117,6 +170,7 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
         counter++
         if (isMusicOn && counter >= music.due) {
             owner = MUSIC
+            loop?.takeIf { music.at >= it.to }?.let(::rewind)
             music.play()
         }
         if (taken == 0) return
@@ -212,7 +266,7 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
             when (event shr 4) {
                 0 -> return waitFor(((low shl 8 or track.u8(p++)) shl 7) and 0xFFFF, p)
                 1 -> if (voice < VOICES) {
-                    val note = track.u8(p) or (track.u8(p + 1) shl 8)
+                    val note = track.u16(p)
                     p += 2
                     if (isMusic && isTaken(voice)) hidden[voice].note = note else noteOn(voice, note)
                 }
@@ -239,6 +293,21 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
                 }
                 else -> return waitFor(event and 0x7F, p)
             }
+        }
+    }
+
+    private fun rewind(loop: Loop) {
+        music.at = loop.from
+        for (v in 0 until music.voices) {
+            val kept = loop.voices[v]
+            if (isTaken(v)) {
+                hidden[v].copyAllFrom(kept)
+            } else {
+                voices[v].copyAllFrom(kept)
+                setInstrument(v, kept.instrument)
+                noteOn(v, kept.note)
+            }
+            setVolume(v, voices[v].volume)
         }
     }
 
@@ -354,5 +423,6 @@ internal class AdlibDriver(private val write: (register: Int, value: Int) -> Uni
         val ByteArray.hearsBoth: Boolean get() = u8(10) and 1 != 0
 
         fun ByteArray.u8(at: Int): Int = this[at].toInt() and 0xFF
+        fun ByteArray.u16(at: Int): Int = u8(at) or (u8(at + 1) shl 8)
     }
 }

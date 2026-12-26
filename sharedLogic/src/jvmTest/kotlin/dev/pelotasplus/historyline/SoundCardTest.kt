@@ -55,6 +55,7 @@ class SoundCardTest {
         "start" -> SoundOrder.Start
         "silence" -> SoundOrder.Silence(row.int(3))
         "music" -> music(row.text(3), row.int(4))
+        "loop" -> SoundOrder.LoopMusic(row.int(3), row.int(4))
         else -> SoundOrder.StopMusic(row.int(3))
     }
 
@@ -204,13 +205,23 @@ class SoundCardTest {
         assertEquals(emptyList(), listOf(SoundOrder.Start).stillWanted())
     }
 
+    @Test
+    fun theLoopComesWithTheMusicThatWaited() {
+        val begun = listOf(music("intro/intro.adl"), SoundOrder.LoopMusic(1, 9), play(steady(10)))
+        assertEquals(begun.take(2), begun.stillWanted())
+        assertEquals(listOf<SoundOrder>(SoundOrder.StopMusic(4)), (begun + SoundOrder.StopMusic(4)).stillWanted())
+        val next = music("mnu.adl")
+        assertEquals(listOf<SoundOrder>(next), (begun + next).stillWanted())
+        assertEquals(listOf<SoundOrder>(SoundOrder.LoopMusic(1, 9)), listOf(SoundOrder.LoopMusic(1, 9)).stillWanted())
+    }
+
     private companion object {
         const val RATE = 48_000
         const val CYCLES = 10_000_000
-        val ORDERS = setOf("tune", "sample", "start", "silence", "music", "stop")
+        val ORDERS = setOf("tune", "sample", "start", "silence", "music", "stop", "loop")
         val MUSIC = listOf(
             "mnu.adl", "ongame1.adl", "ongame2.adl", "ongame3.adl", "zwi/sieg.adl", "zwi/oger.adl", "zwi/ofra.adl", "zwi/depot.adl",
-            "txt/zwtxt1.adl", "txt/zwtxt2.adl", "mnuhi.adl",
+            "txt/zwtxt1.adl", "txt/zwtxt2.adl", "mnuhi.adl", "intro/intro.adl", "extro/extro1.adl", "extro/credits1.adl",
         )
     }
 }

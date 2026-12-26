@@ -9,6 +9,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class SoundBoardTest {
     private val board = SoundBoard(Original.files)
@@ -44,6 +45,17 @@ class SoundBoardTest {
 
     @Test
     fun theTrenchFilmsFirstSoundIsNotHeard() = assertEquals(emptyList(), board.orders(listOf(Sound.InFilm(9, 1, 2, 255))))
+
+    @Test
+    fun bangHasItsOwnSamples() {
+        fun pcm(sound: Sound) = assertIs<SoundOrder.Play>(board.orders(listOf(sound))[0]).sample.pcm
+        val own = SoundLog("show-intro").rows.filter { it.kind == "sample" }.map { it.text(4) to it.int(5) }.distinct()
+        assertTrue(own.isNotEmpty())
+        for ((file, number) in own) {
+            assertContentEquals(SoundLog.sampleOf(file, number).pcm, pcm(Sound.InFilm(0, number, 1, 255, file)))
+        }
+        assertTrue(own.all { it.first != "zwi/zwi.sfx" })
+    }
 
     @Test
     fun aFileIsUnpackedOnce() {
