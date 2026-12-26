@@ -4,8 +4,8 @@ This project brings *Historyline 1914-1918* (Blue Byte, 1992) to modern platform
 strategy game of the First World War, on hexes, for two sides on one split screen. It is rebuilt in
 Kotlin from the German DOS version and checked against it, pixel by pixel.
 
-**This is stage 5 of 8: the campaigns can be played** from the first battle to the last, against the computer or
-by two players at one keyboard, and saved. There is no sound yet.
+**This is stage 6 of 8: the campaigns can be played** from the first battle to the last, against the computer or
+by two players at one keyboard, and saved, and the fights are shown as animated sequences. There is no sound yet.
 
 ## What works
 
@@ -20,13 +20,14 @@ by two players at one keyboard, and saved. There is no sound yet.
   was compared frame by frame with recorded battles of the original, played with the same keys
 - What lies between the battles: the scenes, the orders for a good score, the newspapers, the new units, the
   list of the best and the next level. It was compared page by page with recordings of the original
+- The sequences of the fights. Every page was compared with the original in recorded fights, and for all kinds of
+  units with the Python model
 - Saved games, which the DOS game can load, and the other way round
 - The 320x200 screen, scaled as large as the window allows
 
 Only what the original has will be in it: its screen, its rules, its controls.
 
-Missing until later stages: sound and music, the animated fights (F9 changes nothing yet), the intro and the
-extro. After the last level of a campaign the game ends.
+Missing until later stages: sound and music, the intro and the extro. After the last level of a campaign the game ends.
 
 ## Controls of the menu
 
@@ -79,7 +80,11 @@ One side moves while the other attacks. When both have ended their phase, F1 end
 | F4 | Two numbers of the headquarters' radio |
 | F5, F6 | Joystick 1, 2 on or off; there are none here |
 | F7, F8 | Mouse on or off, its speed |
+| F9 | Sequences of the fights: all steps, every second step, none; then all steps again |
 | Esc, then Y | Back to the menu; fire says no |
+
+The menu also turns the sequences on or off for the next battle. Any key ends a sequence, but not the mouse; a key
+still held from the board ends it at once. The losses are the same.
 
 In a newspaper, holding Space stops the text and Esc goes on to what follows. No key ends a scene.
 
@@ -103,11 +108,14 @@ files into its folder `MAP`, or take them from there.
 - The board of a fight stays in the attacker's half until the turn is over
 - The frame around a long gun or a ship is drawn in the left half, whichever side chose it
 - The signs of player 1 also decide how a hex is drawn again in the half of player 2
+- When two depots are taken in the turn of a shown fight, the picture goes dark and comes back before the second
 - After a lost battle the newspapers are those of the level before; on the first level there are none
 - What is said after saving is seen on the left for a moment only
 
 ### Different from the original
 
+- A sequence always takes about 12 seconds, or half of that with every second step: the pace measured in the
+  emulator. On a PC of 1992 it depended on the processor and on how much moved in the picture
 - A best list that cannot be stored, in a private window for example, is shown but lost without a message
 - A saved game that is damaged is not loaded. The original looks at two bytes only
 - A saved game brings the computer's plans and the ground of its own level. The original takes those of the level
