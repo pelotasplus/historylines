@@ -37,6 +37,13 @@ internal class Frames private constructor(private val name: String, private val 
 
         override val isPressed = false
 
+        /** A key ends a sequence after all pages that the original showed. */
+        override val hasKey: Boolean
+            get() {
+                val cut = rows.indices.filter { rows[it][0] in INPUTS }.getOrNull(next)?.takeIf { rows[it][0] == "cut" } ?: return false
+                return (rows.subList(0, cut).count { it[0] == "frame" } == frame).also { if (it) next++ }
+            }
+
         override fun pad(player: Int): Controls.Record {
             return recorded((take("pad") ?: throw Difference("a pad is read, but the original has $row"))[2])
         }
@@ -58,10 +65,19 @@ internal class Frames private constructor(private val name: String, private val 
             .let { theirs -> pages.zipWithNext { a, b -> b - a }.zip(theirs) }
     private val pages = mutableListOf<Int>()
 
+    /** At each page. */
+    val lights = mutableListOf<Int>()
+    private var frame = 0
+
     /** Null if the app shows the same. */
     fun difference(): String? {
         val input = Recorded()
-        val battle = Battle(Original.files, first.settings, Chance(1, 281), state = first.state, attacker = first.attacker)
+        val chance = Chance(1, 281)
+        val fights = rows.filter { it[0] == "fight" }.map(::Seed).iterator()
+        val battle = Battle(
+            Original.files, first.settings, chance, state = first.state, attacker = first.attacker,
+            clock = { fights.next().also { if (it.w != chance.w) throw Difference("w is ${chance.w}, but the original has ${it.w}") }.ticks },
+        )
         lateinit var loop: BattleLoop
         lateinit var firstPage: ByteArray
         val machine = Machine(Original.files) {
@@ -73,7 +89,7 @@ internal class Frames private constructor(private val name: String, private val 
             }
         }
         var at = 0
-        var frame = 0
+        frame = 0
         fun fail(what: String): String {
             val last = inputs.subList(maxOf(0, input.next - 6), input.next).joinToString("\n  ")
             return "$name, frame $frame: $what\nafter\n  $last\n" + loop.views.joinToString("\n") { "${it.mode} ${it.step} ${it.sign} at ${it.column},${it.row} in ${it.corner}, ${it.x},${it.y}" }
@@ -92,6 +108,7 @@ internal class Frames private constructor(private val name: String, private val 
                 }
                 if (machine.flips == flips || at == shown.size) return@repeat
                 pages += it
+                lights += machine.brightness
                 val theirs = shown[at++]
                 if (theirs[0] == ANYTHING) return@repeat
                 if (theirs[0] != "frame") return fail("a page, but the original has $theirs")
@@ -100,7 +117,10 @@ internal class Frames private constructor(private val name: String, private val 
                     java.io.File(System.getProperty("java.io.tmpdir"), "$name.idx").writeBytes(machine.page.pixels)
                     return fail("other pictures: ${wrong.joinToString { it.name }}")
                 }
-                val before = rows.subList(0, row("frame", frame)).count { it[0] in INPUTS }
+                val row = row("frame", frame)
+                val light = rows.subList(0, row).lastOrNull { it[0] in LIGHTS }?.takeIf { it[0] == "light" }
+                if (light != null && light[1].toInt() != machine.brightness) return fail("light ${machine.brightness}, but the original has $light")
+                val before = rows.subList(0, row).count { it[0] in INPUTS }
                 if (input.next != before) return fail("${input.next} inputs were read, the original read $before")
                 frame++
             }
@@ -124,8 +144,11 @@ internal class Frames private constructor(private val name: String, private val 
         ours.indices.filter { ours[it] != theirs[it] }.take(5).map { Triple(it % 320, it / 320, "${ours[it]} for ${theirs[it]}") }.takeIf { it.isNotEmpty() }?.toString()
 
     private companion object {
-        val INPUTS = setOf("pad", "answer", "pressed", "digit")
-        val SHOWN = setOf("frame", "effect", "music", "stop")
+        val INPUTS = setOf("pad", "answer", "pressed", "digit", "cut")
+        val SHOWN = setOf("frame", "effect", "music", "stop", "part", "silence")
+
+        /** After any of these the light is no longer that of a sequence. */
+        val LIGHTS = setOf("light", "effect", "music", "stop", "silence")
         const val ANYTHING = "anything"
 
         /** Music, 18 pages and its end. */
@@ -133,6 +156,14 @@ internal class Frames private constructor(private val name: String, private val 
         const val CYCLES_A_RETRACE = 141_645.0
         const val MOST_STEPS = 40_000
     }
+}
+
+/** The generator when a sequence began; [ticks] is the clock it came from. */
+internal class Seed(fight: List<String>) {
+    private val a = fight[fight.size - 3].trim('[').toInt()
+    private val b = fight[fight.size - 2].toInt()
+    val w = fight.last().trim(']').toInt()
+    val ticks = (a shl 8 and 0xFF0000) or (b xor (a shr 8))
 }
 
 /** The rows of ../tools/frames.py. */

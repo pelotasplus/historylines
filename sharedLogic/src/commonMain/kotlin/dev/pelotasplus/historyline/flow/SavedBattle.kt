@@ -31,7 +31,7 @@ internal class Loaded(
 )
 
 /** Null if the file is damaged. [menu] gives what the file does not hold. */
-internal fun loaded(files: GameFiles, save: SavedGame, menu: BattleSettings, chance: Chance, lastRoles: List<Role>? = null): Loaded? {
+internal fun loaded(files: GameFiles, save: SavedGame, menu: BattleSettings, chance: Chance, lastRoles: List<Role>? = null, clock: (() -> Int)? = null): Loaded? {
     val flags = save.block(Block.FLAGS)
     val number = flags.u16(LEVEL)
     val level = levels(files.read("codes.dat")).getOrNull(number) ?: return null
@@ -54,7 +54,7 @@ internal fun loaded(files: GameFiles, save: SavedGame, menu: BattleSettings, cha
     val battle = Battle(
         files, settings, chance, lastRoles, state,
         attacker = if (views[0].u8(PHASE) == ATTACKS) 0 else 1,
-        best = flags.i32(BEST), round = flags.u16(ROUND), score = flags.i32(SCORE),
+        best = flags.i32(BEST), round = flags.u16(ROUND), score = flags.i32(SCORE), clock = clock,
     )
     battle.memories.moves.takeFrom(save.block(Block.MOVES))
     battle.memories.attacks.takeFrom(save.block(Block.ATTACKS))

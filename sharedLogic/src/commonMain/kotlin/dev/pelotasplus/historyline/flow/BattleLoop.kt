@@ -21,6 +21,7 @@ internal class BattleLoop(
     private val battle: Battle,
     private val input: BattleInput,
     private val storage: Storage = MemoryStorage(),
+    fights: FightShow = FightShow(files),
 ) {
     private val art = BattleArt(files, battle.isWinter)
     private val desk = Desk(scene, art, battle)
@@ -32,7 +33,7 @@ internal class BattleLoop(
     val palette = Palette(files.read("0${battle.settings.palette}.pal"))
     private val map = MapHand(desk)
     private val holders = HolderHand(desk)
-    private val turn = TurnShow(desk, input, palette, Films(files))
+    private val turn = TurnShow(desk, input, palette, Films(files), fights)
     val hasMusic get() = desk.hasMusic
     private val pads = List(2) { Pad() }
     private var computers = computers(haveEnded = false)
@@ -51,8 +52,6 @@ internal class BattleLoop(
     private val hasJoystick = BooleanArray(2) { true }
     private var mouseSpeed = battle.settings.mouseSpeed
     private var sequences = if (battle.settings.hasBattleScenes) Sequences.ALL else Sequences.NONE
-
-    private enum class Sequences(val text: Int) { ALL(0x72), SOME(0x71), NONE(0x70) }
 
     private fun computers(haveEnded: Boolean) =
         List(2) { side -> if (battle.settings.isComputer[side]) ComputerHand(desk, holders, views[side], haveEnded) else null }
@@ -306,7 +305,7 @@ internal class BattleLoop(
         } else if (key == F1 || computers.none { it == null }) {
             frameTicks = FRAME
             key = 0
-            results = with(turn) { play() }
+            results = with(turn) { play(sequences) }
             computers.forEach { it?.beginTurn() }
             if (results != null) views.forEach { it.mode = Mode.OVER }
         } else {

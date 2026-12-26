@@ -14,7 +14,10 @@ import dev.pelotasplus.historyline.flow.saved
 import dev.pelotasplus.historyline.render.Framebuffer
 import dev.pelotasplus.historyline.render.Marks
 import dev.pelotasplus.historyline.render.MenuPainter
+import dev.pelotasplus.historyline.rules.BattleState
 import dev.pelotasplus.historyline.rules.Flag
+import dev.pelotasplus.historyline.rules.LAST_UNIT
+import dev.pelotasplus.historyline.rules.Order
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -30,14 +33,16 @@ private const val DOWN = 0x50
 
 /** The whole program with real keys, from a battle whose next turn decides it. */
 class WholeWayTest {
-    private class Player(level: Int, loser: Int, round: Int = 1) {
+    private class Player(level: Int, loser: Int, round: Int = 1, hasLastFight: Boolean = false) {
         val painter = MenuPainter(Original.files)
-        val storage = MemoryStorage().apply { write("05.DAT", decided(level, loser, round)) {} }
+        val storage = MemoryStorage().apply { write("05.DAT", decided(level, loser, round, hasLastFight)) {} }
         val machine: Machine = game(Original.files, storage = storage)
         var music: String? = null
         val played = mutableListOf<String>()
+        val heard = mutableListOf<Sound>()
 
         private fun step(inputs: List<Input> = emptyList()) = machine.step(inputs).forEach {
+            heard += it
             if (it is Sound.Music) played += it.file
             if (it is Sound.Music) music = it.file
             if (it == Sound.Stop) music = null
@@ -120,12 +125,13 @@ class WholeWayTest {
     }
 
     private companion object {
-        /** Both sides have ended their phase, and [loser] has no units left. */
-        fun decided(level: Int, loser: Int, round: Int): ByteArray {
+        /** Both sides have ended their phase, and [loser] has no units left, or a last one that is attacked. */
+        fun decided(level: Int, loser: Int, round: Int, hasLastFight: Boolean): ByteArray {
             val computers = List(2) { it == if (level < 24) 1 else 0 }
-            val battle = Battle(Original.files, settings(level, computers), Chance(1, 281), round = round)
+            val battle = Battle(Original.files, settings(level, computers), Chance(1, 281), round = round, attacker = if (hasLastFight) 1 - loser else 1)
             val state = battle.state
-            val lost = state.units.indices.filter { n -> state.units[n].run { !isDead && !isNeutral && side == loser } }
+            val lost = state.units.indices.filter { n -> state.units[n].run { !isDead && !isNeutral && side == loser } }.toMutableList()
+            if (hasLastFight) lost -= state.lastFight(loser)
             for (n in lost) {
                 val unit = state.units[n]
                 if (!unit.isHeld) for (side in 0..1) state.maps[side].setUnit(unit.cell(side), 0xFF)
@@ -134,11 +140,45 @@ class WholeWayTest {
                 }
                 unit.flags = unit.flags or Flag.DEAD
             }
-            state.forces[loser].units = 0
+            state.forces[loser].units = if (hasLastFight) 1 else 0
             val views = List(2) { side -> View(side).apply { center(state.hexes, state.headquarters[side].cell) } }
             val loaded = Loaded(battle, views.map { it.place }, List(2) { View.Sign.END }, Marks(state.hexes.size), hasMusic = true, hasEffects = true)
             return with(loaded) { saved(Original.files, battle, places, signs, marks, hasMusic, hasEffects) }.bytes
         }
+
+        /** The last man of [loser], beside infantry of the other side with orders to attack. */
+        private fun BattleState.lastFight(loser: Int): Int {
+            fun infantry(side: Int) = units.indices.first { n -> units[n].run { !isDead && !isHeld && type == INFANTRY && this.side == side } }
+            val (attacker, last) = infantry(1 - loser) to infantry(loser)
+            val from = units[attacker].cell(0)
+            val target = hexes.neighbours(from).filterNotNull().first { maps[0].unit(it) > LAST_UNIT }
+            for (side in 0..1) {
+                maps[side].setUnit(units[last].cell(side), 0xFF)
+                maps[side].setUnit(target, last)
+                units[last].pos[side] = 2 * target + 1
+            }
+            units[last].men = 1
+            units[attacker].target = 2 * target
+            units[attacker].order = Order.ATTACK
+            attackers[1 - loser] += attacker
+            return last
+        }
+
+        const val INFANTRY = 18
+    }
+
+    @Test
+    fun theLastFightIsShownBeforeTheVictory() = with(Player(0, loser = 1, hasLastFight = true)) {
+        load()
+        heard.clear()
+        press(F1)
+        until("the sequence") { heard.any { it is Sound.InFight } }
+        until("the end of the sequence") { Sound.StopChannel(7) in heard }
+        until("the notice of the victory") { machine.brightness == 0xFC && music?.startsWith("ongame") == true }
+        decide()
+        readThePapers("txt/zwtxt1.adl")
+        enterAName()
+        isMenuOf(1)
     }
 
     @Test

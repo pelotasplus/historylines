@@ -8,9 +8,9 @@ import dev.pelotasplus.historyline.flow.BattleSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-internal fun settings(level: Int, computers: List<Boolean>, moveLimit: Int? = null, showsOwnDepotsOnly: Boolean = false, isWinter: Boolean = false) = BattleSettings(
+internal fun settings(level: Int, computers: List<Boolean>, moveLimit: Int? = null, showsOwnDepotsOnly: Boolean = false, isWinter: Boolean = false, hasBattleScenes: Boolean = false) = BattleSettings(
     level, isWinter = isWinter, isComputer = computers, moveLimit = moveLimit, showsOwnDepotsOnly = showsOwnDepotsOnly,
-    palette = 0, hasBattleScenes = false, mouseSide = 0, mouseSpeed = 0,
+    palette = 0, hasBattleScenes = hasBattleScenes, mouseSide = 0, mouseSpeed = 0,
 )
 
 internal fun twoComputers(level: Int) = settings(level, listOf(true, true))

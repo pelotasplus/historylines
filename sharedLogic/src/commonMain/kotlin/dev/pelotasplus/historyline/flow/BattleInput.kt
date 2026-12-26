@@ -15,6 +15,9 @@ internal interface BattleInput {
 
     /** Whether fire or a key was pressed; it stays so until somebody takes it. */
     val isPressed: Boolean
+
+    /** Whether a key waits to be taken; fire does not count. */
+    val hasKey: Boolean
     fun takePress(): Boolean
     fun forgetFire()
 

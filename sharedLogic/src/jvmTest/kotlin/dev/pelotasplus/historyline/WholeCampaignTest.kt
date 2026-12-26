@@ -34,13 +34,13 @@ class WholeCampaignTest {
         var steps = 0
         while (!isSo()) {
             for (sound in step(inputs(steps))) if (sound is Sound.Music) music = sound.file
-            assertTrue(steps++ < 400_000, what)
+            assertTrue(steps++ < 1_500_000, what)
         }
     }
 
     /** Two computers never decide map 0: it ends after [rounds]. */
-    private fun fight(level: Int, rounds: Int): Battle {
-        val battle = Battle(Original.files, twoComputers(level), Chance(1, 281))
+    private fun fight(level: Int, rounds: Int, hasScenes: Boolean): Battle {
+        val battle = Battle(Original.files, settings(level, listOf(true, true), hasBattleScenes = hasScenes), Chance(1, 281), clock = { 0x1234 })
         lateinit var loop: BattleLoop
         val machine = Machine(Original.files) {
             loop = BattleLoop(this, Original.files, battle, NoInput)
@@ -68,8 +68,8 @@ class WholeCampaignTest {
         return after.level
     }
 
-    private fun leadsOn(level: Int, winner: Int, rounds: Int = 60) {
-        val battle = fight(level, rounds)
+    private fun leadsOn(level: Int, winner: Int, rounds: Int = 60, hasScenes: Boolean = false) {
+        val battle = fight(level, rounds, hasScenes)
         var next = -1
         val machine = Machine(Original.files) {
             next = goOn(battle, winner)
@@ -79,6 +79,9 @@ class WholeCampaignTest {
         machine.until("level ${level + 1} does not begin", ::escape) { music?.startsWith("ongame") == true && machine.brightness == 0xFC }
         assertEquals(level + 1, next)
     }
+
+    @Test
+    fun withBattleSequences() = leadsOn(1, winner = 0, hasScenes = true)
 
     @Test
     fun all() {

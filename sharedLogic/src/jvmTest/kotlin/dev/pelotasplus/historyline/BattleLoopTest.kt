@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Battles of the original, frame by frame. */
 class BattleLoopTest {
@@ -53,6 +54,44 @@ class BattleLoopTest {
 
     @Test
     fun save() = assertShows("save")
+
+    @Test
+    fun fight() = assertShows("fight")
+
+    @Test
+    fun fightFast() = assertShows("fight-fast")
+
+    @Test
+    fun fightOff() = assertShows("fight-off")
+
+    @Test
+    fun fightKeys() = assertShows("fight-keys")
+
+    @Test
+    fun fightAtSea() = assertShows("fight-sea")
+
+    @Test
+    fun fightInWinter() = assertShows("fight-winter")
+
+    @Test
+    fun fightAndDepot() {
+        val frames = Frames("battle-fight-depot")
+        assertNull(frames.difference())
+        val bright = frames.lights.takeLastWhile { it == 0xFC }
+        assertTrue(bright.size > 100, "Only ${bright.size} pages of the depot are seen")
+    }
+
+    @Test
+    fun lastFight() = assertShows("fight-last")
+
+    @Test
+    fun noticesInAFight() {
+        val frames = Frames("battle-fight")
+        assertNotNull(frames.changed(frames.row("light", 20), 1, "84").difference())
+        assertNotNull(frames.changed(frames.row("part", 5), 2, "1").difference())
+        assertNotNull(frames.changed(frames.row("fight", 2), 15, "0").difference())
+        assertNotNull(frames.without(frames.row("silence", 3)).difference())
+    }
 
     /** The waits on the board and of the explosions, in a turn with three fights. The original also takes time to draw. */
     @Test

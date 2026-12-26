@@ -40,6 +40,9 @@ internal class BoardPainter(private val painter: BattlePainter) {
         for (rank in ranks) pen.fill(BOX, left + 0x15, 0x1B + rank.top, left + 0x15 + 0x30, 0x1B + 0x28 + rank.top)
         for ((rank, at) in ranks.zip(listOf(BigUnitAt.ATTACKER, BigUnitAt.DEFENDER))) art.bigUnit(pen, at, left, painter.state.type(rank.unit))
         for (rank in ranks) art.hexes.ground(pen.page, painter.state.maps[side].ground(rank.unit.cell(side)), left + 0x60, 0x27 + rank.top)
+    }
+
+    fun long() {
         for (rank in ranks) if (rank.unit.isLong) rank.long(0)
     }
 

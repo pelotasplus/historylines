@@ -129,6 +129,7 @@ internal class Controls(keyTables: Bytes) : BattleInput {
         else -> null
     }
 
+    override val hasKey get() = key != null
     override val isPressed get() = key != null || players.any { it.fire }
     override fun takePress(): Boolean = isPressed.also { if (it) clear() }
 

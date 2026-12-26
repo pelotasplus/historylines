@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline.flow
 
 import dev.pelotasplus.historyline.render.BoardPainter
+import dev.pelotasplus.historyline.render.Fighters
 import dev.pelotasplus.historyline.render.GreyFade
 import dev.pelotasplus.historyline.render.Marks
 import dev.pelotasplus.historyline.render.Palette
@@ -11,7 +12,10 @@ import dev.pelotasplus.historyline.rules.Result
 import dev.pelotasplus.historyline.rules.has
 
 /** The end of a turn as the players see it, see THE END OF A TURN in historyline.chani. */
-internal class TurnShow(private val desk: Desk, private val input: BattleInput, private val colours: Palette, private val films: Films) {
+internal class TurnShow(
+    private val desk: Desk, private val input: BattleInput, private val colours: Palette, private val films: Films,
+    private val fights: FightShow,
+) {
     private val battle = desk.battle
     private val state = desk.state
     private val hexes = state.hexes
@@ -23,7 +27,7 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
     private class Explosion(val cell: Int, var left: Int)
 
     /** The results, once the battle is over. */
-    suspend fun Scene.play(): List<Result>? {
+    suspend fun Scene.play(sequences: Sequences): List<Result>? {
         val waiting = battle.attacker
         val mover = 1 - waiting
         val places = desk.views.map { it.cell }
@@ -32,7 +36,9 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
         var hasFought = false
         var hasCaptured = false
         var results: List<Result>? = null
+        val hasScenes = !isQuiet && sequences != Sequences.NONE
         if (isQuiet) toBlack()
+        if (hasScenes) fadeOut()
         desk.marks.fill(0)
         for (side in 0..1) painter.emptyLine(side)
         if (!isQuiet && desk.hasMusic) {
@@ -42,9 +48,9 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
         for (event in battle.endingTurn()) when (event) {
             is Event.BeforeFight -> {
                 hasFought = true
-                fight(event, waiting)
+                fight(event, waiting, hasScenes)
             }
-            is Event.Fought -> losses(event.fight, waiting)
+            is Event.Fought -> if (hasScenes) sequence(event.fight, waiting, sequences == Sequences.SOME) else losses(event.fight, waiting)
             is Event.BeforeCapture -> {
                 hasCaptured = true
                 if (desk.hasMusic) {
@@ -53,7 +59,7 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
                 }
                 for (side in 0..1) painter.emptyLine(side)
                 capture(event.cell, waiting)
-                if (!hasFought) fromBlack()
+                if (!hasFought) fromBlack() else if (hasScenes) fadeIn()
                 with(films) { show(if (mover == 0) Film.DEPOT_LEFT else Film.DEPOT_RIGHT) }
             }
             Event.Captured -> pause(50)
@@ -71,7 +77,7 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
             painter.cursor(view)
         }
         flip()
-        if (isQuiet && !hasCaptured) fromBlack()
+        if (!hasCaptured) if (isQuiet) fromBlack() else if (hasScenes) fadeIn()
         return results
     }
 
@@ -87,7 +93,7 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
 
     // ---- fights
 
-    private suspend fun Scene.fight(event: Event.BeforeFight, waiting: Int) {
+    private suspend fun Scene.fight(event: Event.BeforeFight, waiting: Int, hasScenes: Boolean) {
         val view = desk.views[1 - waiting]
         desk.marks.fill(Marks.Kind.CHOSEN.bit shl view.side)
         for (half in desk.halves(event.attacker) + desk.halves(event.defender)) {
@@ -101,12 +107,36 @@ internal class TurnShow(private val desk: Desk, private val input: BattleInput, 
         flip()
         flip()
         board.begin(event.attacker, event.defender, waiting)
+        if (hasScenes) {
+            flip()
+            fadeIn()
+        }
+        board.long()
         for (n in 0 until BoardPainter.PLACES) {
             repeat(board.man(n)) { play(Sound.Effect(4)) }
             flip()
             pause(6)
         }
         pause(12)
+        if (hasScenes) {
+            waitForPress(150)
+            fadeOut()
+        }
+    }
+
+    private suspend fun Scene.sequence(fight: Fight, waiting: Int, everySecond: Boolean) {
+        val (attacker, defender) = state.units[fight.attacker] to state.units[fight.defender]
+        fun cover(cell: Int) = state.ground(waiting, cell).cover
+        val fighters = Fighters(
+            attacker.type to defender.type, cover(attacker.cell(waiting)) to cover(fight.target), fight.menBefore, fight.menAfter,
+            waiting, fight.isNear, battle.isWinter,
+        )
+        battle.reseed()
+        with(fights) { play(fighters, battle.memories.chance, everySecond, input) }
+        palette = colours
+        page.show(desk.art.screen)
+        flip()
+        flip()
     }
 
     private suspend fun Scene.losses(fight: Fight, waiting: Int) {

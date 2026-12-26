@@ -44,6 +44,8 @@ internal class Battle(
     val best: Int = 0,
     round: Int = 0,
     score: Int? = null,
+    /** The counter of the BIOS, for [reseed]. */
+    private val clock: (() -> Int)? = null,
 ) {
     val isWinter = settings.isWinter
     val showsOwnDepotsOnly = settings.showsOwnDepotsOnly
@@ -117,6 +119,11 @@ internal class Battle(
     private fun assess() {
         if (!hasAssessed) computers[1 - attacker]?.assess()
         hasAssessed = true
+    }
+
+    /** The original does so before every battle sequence, which takes numbers from the generator of the computers. */
+    fun reseed() {
+        clock?.let { memories.chance.seedFromClock(it()) }
     }
 
     /** Both sides have ended their phase. */

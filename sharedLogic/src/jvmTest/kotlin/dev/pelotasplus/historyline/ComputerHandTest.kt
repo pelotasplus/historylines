@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
 
 internal object NoInput : BattleInput {
     override val isPressed = false
+    override val hasKey = false
     override fun pad(player: Int) = Controls.Record()
     override fun takeKey() = 0
     override fun answer() = null
@@ -32,6 +33,10 @@ class ComputerHandTest {
 
     @Test
     fun france() = assertPlays("france")
+
+    /** With battle sequences, each of which gives the generator a new start. */
+    @Test
+    fun fights() = assertPlays("fight-computer")
 
     @Test
     fun computers() = assertPlays("computers")

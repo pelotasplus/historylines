@@ -40,6 +40,7 @@ internal class Plan(private val name: String) {
             }
 
         override val isPressed = false
+        override val hasKey = false
         override fun pad(player: Int) = now?.removeFirstOrNull()?.let { recorded(it[2]) } ?: Controls.Record().apply { isFireUp = true }
 
         /** The end of the turn some looks after both have ended their phase. */
@@ -64,7 +65,8 @@ internal class Plan(private val name: String) {
         val theirs = parts.associateWith { mutableListOf<String>() }
         for (row in rows) if (row[0] == "frame") for (part in parts) theirs.getValue(part).show(row[3 + part.ordinal])
         val ours = parts.associateWith { mutableListOf<String>() }
-        val battle = Battle(Original.files, settings, first.chance(), state = first.state, attacker = first.attacker)
+        val seeds = rows.filter { it[0] == "fight" }.map(::Seed).iterator()
+        val battle = Battle(Original.files, settings, first.chance(), state = first.state, attacker = first.attacker, clock = { seeds.next().ticks })
         val input = Recorded(battle)
         lateinit var loop: BattleLoop
         val machine = Machine(Original.files) {
