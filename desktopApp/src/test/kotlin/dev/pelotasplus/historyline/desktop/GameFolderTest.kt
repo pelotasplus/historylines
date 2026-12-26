@@ -1,9 +1,11 @@
 package dev.pelotasplus.historyline.desktop
 
+import dev.pelotasplus.historyline.audio.SoundOrder
 import dev.pelotasplus.historyline.data.ImportException
 import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
+import dev.pelotasplus.historyline.ui.Speaker
 import dev.pelotasplus.historyline.ui.Start
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -119,9 +121,18 @@ class GameFolderTest {
         assertEquals(before, look())
     }
 
+    private fun start(source: GameSource) = Start(source, makeSpeaker = {
+        object : Speaker {
+            override var isOn = false
+            override fun give(orders: List<SoundOrder>) = Unit
+            override fun onFrame() = Unit
+            override fun close() = Unit
+        }
+    })
+
     @Test
     fun theGameStartsAtOnce() {
-        assertIs<Start.Page.Playing>(Start(source(default = shipped())).apply { begin() }.page)
+        assertIs<Start.Page.Playing>(start(source(default = shipped())).apply { begin() }.page)
     }
 
     private class Waiting(source: GameSource) : GameSource by source {
@@ -132,7 +143,7 @@ class GameFolderTest {
 
     @Test
     fun whereThePlayerStartsIt() {
-        val start = Start(Waiting(source(default = shipped()))).apply { begin() }
+        val start = start(Waiting(source(default = shipped()))).apply { begin() }
         assertIs<Start.Page.Ready>(start.page)
         start.play()
         assertIs<Start.Page.Playing>(start.page)

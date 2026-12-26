@@ -20,7 +20,11 @@ fun main(args: Array<String>) {
     val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, File(own, "game-folder.txt"), DesktopStorage(own), ::askForFolder)
     application {
         val start = remember { Start(source, ::exitApplication) }
-        Window(::exitApplication, rememberWindowState(size = DpSize(960.dp, 748.dp)), title = TITLE) { App(start) }
+        fun close() {
+            start.close()
+            exitApplication()
+        }
+        Window(::close, rememberWindowState(size = DpSize(960.dp, 748.dp)), title = TITLE) { App(start) }
     }
 }
 

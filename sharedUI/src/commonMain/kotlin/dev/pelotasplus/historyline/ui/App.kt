@@ -34,7 +34,7 @@ fun App(start: Start, keyboard: Keyboard = Keyboard(LocalWindowInfo.current.isWi
                 Start.Page.Looking -> Message("Reading the game's files...")
                 is Start.Page.Ask -> Ask(page.problem, start::choose)
                 is Start.Page.Ready -> Ready(start)
-                is Start.Page.Playing -> GameScreen(page.machine, keyboard, start::leave)
+                is Start.Page.Playing -> GameScreen(page, keyboard, start::leave)
             }
         }
     }

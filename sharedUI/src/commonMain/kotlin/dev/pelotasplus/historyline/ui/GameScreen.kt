@@ -3,6 +3,7 @@ package dev.pelotasplus.historyline.ui
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,7 +28,6 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import dev.pelotasplus.historyline.flow.Input
-import dev.pelotasplus.historyline.flow.Machine
 
 /** The game draws a pointer of its own. */
 internal expect val hiddenPointer: PointerIcon
@@ -90,23 +90,27 @@ data class Keyboard(val isHere: Boolean, val times: Int = 0) {
     fun lost() = copy(isHere = false)
 }
 
-/** Runs [machine] as long as it has the keyboard. */
+/** Runs the [game] as long as it has the keyboard. */
 @Composable
-internal fun GameScreen(machine: Machine, keyboard: Keyboard, onOver: () -> Unit) {
+internal fun GameScreen(game: Start.Page.Playing, keyboard: Keyboard, onOver: () -> Unit) {
+    val machine = game.machine
     val inputs = remember(machine) { Inputs() }
     val focus = remember { FocusRequester() }
     var steps by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    DisposableEffect(game) { onDispose { game.speaker.isOn = false } }
     LaunchedEffect(machine, keyboard) {
         inputs.listen(keyboard.isHere)
+        game.speaker.isOn = keyboard.isHere
         if (!keyboard.isHere) return@LaunchedEffect
         val clock = RetraceClock()
         while (!machine.isOver) {
             withFrameNanos { nanos ->
                 repeat(clock.advance(nanos)) {
-                    machine.step(inputs.take())
+                    game.step(inputs.take())
                     steps++
                 }
+                game.speaker.onFrame()
             }
         }
         onOver()

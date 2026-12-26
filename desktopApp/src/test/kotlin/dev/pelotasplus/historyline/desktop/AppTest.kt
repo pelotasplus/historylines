@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.use
+import dev.pelotasplus.historyline.audio.SoundOrder
 import dev.pelotasplus.historyline.flow.Machine
 import dev.pelotasplus.historyline.flow.game
 import dev.pelotasplus.historyline.flow.MemoryStorage
@@ -25,6 +26,7 @@ import dev.pelotasplus.historyline.ui.App
 import dev.pelotasplus.historyline.ui.GameSource
 import dev.pelotasplus.historyline.ui.Keyboard
 import dev.pelotasplus.historyline.ui.Saves
+import dev.pelotasplus.historyline.ui.Speaker
 import dev.pelotasplus.historyline.ui.Start
 import org.jetbrains.skia.Bitmap
 import org.junit.Assume.assumeTrue
@@ -34,6 +36,7 @@ import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -48,8 +51,21 @@ class AppTest {
         override var isWindowFocused by mutableStateOf(true)
     }
     private var page by mutableStateOf<Keyboard?>(null)
+    private var isShown by mutableStateOf(true)
     private var time = 0L
     private var hasLeft = 0
+
+    private val speakers = mutableListOf<Remembering>()
+
+    private class Remembering : Speaker {
+        val given = mutableListOf<SoundOrder>()
+        var frames = 0
+        var isClosed = false
+        override var isOn = false
+        override fun give(orders: List<SoundOrder>) { given += orders }
+        override fun onFrame() { frames++ }
+        override fun close() { isClosed = true }
+    }
 
     private class Kept(override var names: List<String>) : Saves {
         override fun takeIn(onDone: (List<String>) -> Unit) = Unit
@@ -62,12 +78,12 @@ class AppTest {
             override val waitsForPlayer = waits
             override val saves = kept
         }
-        return Start(waiting) { hasLeft++ }
+        return Start(waiting, { hasLeft++ }) { Remembering().also { speakers += it } }
     }
 
     private fun app(width: Int = 960, start: Start = start(), test: ImageComposeScene.(Start) -> Unit) {
         assumeTrue("no $folder", folder.isDirectory && captures.isDirectory)
-        ImageComposeScene(width, 720) { CompositionLocalProvider(LocalWindowInfo provides window) { page?.let { App(start, it) } ?: App(start) } }.use { it.test(start) }
+        ImageComposeScene(width, 720) { CompositionLocalProvider(LocalWindowInfo provides window) { if (isShown) page?.let { App(start, it) } ?: App(start) } }.use { it.test(start) }
     }
 
     private val Start.machine: Machine get() = assertIs<Start.Page.Playing>(page).machine
@@ -251,6 +267,52 @@ class AppTest {
         wait(2.0)
         assertShows("boot/logo.idx", it.machine)
         assertEquals(0, hasLeft)
+    }
+
+    @Test
+    fun soundStopsWithoutFocusAndGoesOn() = app {
+        toTheMenu()
+        val speaker = speakers.single()
+        assertIs<SoundOrder.PlayMusic>(speaker.given.last())
+        press(Key.DirectionDown)
+        assertEquals(SoundOrder.Start, speaker.given.last())
+        repeat(3) {
+            window.isWindowFocused = false
+            wait(0.2)
+            assertFalse(speaker.isOn)
+            val frames = speaker.frames
+            wait(0.5)
+            assertEquals(frames, speaker.frames)
+            window.isWindowFocused = true
+            wait(0.2)
+            assertTrue(speaker.isOn && speaker.frames > frames)
+        }
+        assertEquals(1, speaker.given.count { it is SoundOrder.PlayMusic })
+    }
+
+    @Test
+    fun soundStopsWithoutTheScreen() = app {
+        toTheMenu()
+        isShown = false
+        wait(0.1)
+        assertFalse(speakers.single().isOn)
+        assertFalse(speakers.single().isClosed)
+        isShown = true
+        wait(0.1)
+        assertTrue(speakers.single().isOn)
+    }
+
+    @Test
+    fun leavingClosesItAndASecondGameGetsANewOne() = app(start = start(waits = true)) {
+        frame()
+        it.play()
+        toDos()
+        assertTrue(speakers.single().isClosed)
+        it.play()
+        wait(0.2)
+        assertEquals(listOf(false, true), speakers.map { speaker -> speaker.isOn && !speaker.isClosed })
+        it.close()
+        assertTrue(speakers.last().isClosed)
     }
 
     @Test
