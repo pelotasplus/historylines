@@ -123,7 +123,13 @@ class AppTest {
         }
     }
 
+    private fun ImageComposeScene.skipTheIntro() {
+        wait(2.0)
+        press(Key.Escape)
+    }
+
     private fun ImageComposeScene.toTheMenu() {
+        skipTheIntro()
         wait(2.0)
         press(Key.Spacebar)
         wait(2.0)
@@ -146,6 +152,7 @@ class AppTest {
 
     @Test
     fun fromTheLogoIntoTheMenu() = app {
+        skipTheIntro()
         wait(2.0)
         assertShows("boot/logo.idx", it.machine)
         press(Key.Spacebar)
@@ -228,7 +235,11 @@ class AppTest {
     fun aStallIsNotCaughtUpWith() = app {
         val film = game(readGame(folder)).let { machine -> List(60) { machine.step(emptyList()); machine.shown.pixels.contentHashCode() } }
         fun step() = film.indexOf(it.machine.shown.pixels.contentHashCode())
-        wait(0.25)
+        wait(1.0)
+        key(Key.Escape, true)
+        wait(0.1)
+        key(Key.Escape, false)
+        while (step() < 10) frame()
         val before = step()
         assertTrue(before in 10..20, "$before")
         frame(10_000_000_000)
@@ -264,9 +275,52 @@ class AppTest {
         assertIs<Start.Page.Ready>(it.page)
         it.play()
         assertNotSame(first, it.machine)
+        skipTheIntro()
         wait(2.0)
         assertShows("boot/logo.idx", it.machine)
         assertEquals(0, hasLeft)
+    }
+
+    /** The seconds of the music that the intro waits for do not pass meanwhile. */
+    @Test
+    fun theFocusGoesInTheIntro() {
+        fun framesOfTheMusic(losses: Int): Pair<Int, List<Int>> {
+            var frames = 0
+            val pages = mutableListOf<Int>()
+            app {
+                val speaker = speakers.last()
+                while (speaker.given.none { it is SoundOrder.PlayMusic }) frame()
+                while (pages.size < 63) {
+                    if (frames++ % 150 == 100 && frames / 150 < losses) {
+                        window.isWindowFocused = false
+                        wait(2.0)
+                        window.isWindowFocused = true
+                    }
+                    frame()
+                    val page = it.machine.shown.pixels.contentHashCode()
+                    if (page != pages.lastOrNull()) pages += page
+                }
+                assertEquals(1, speaker.given.count { order -> order is SoundOrder.PlayMusic })
+            }
+            return frames to pages
+        }
+        val (frames, pages) = framesOfTheMusic(0)
+        val (more, same) = framesOfTheMusic(3)
+        assertEquals(pages, same)
+        assertTrue(more - frames in 0..6, "$frames $more")
+    }
+
+    @Test
+    fun aSecondGameBeginsWithTheIntro() = app(start = start(waits = true)) {
+        frame()
+        it.play()
+        toDos()
+        it.play()
+        wait(20.0)
+        val (first, second) = speakers
+        assertTrue(first.isClosed && !second.isClosed)
+        assertIs<SoundOrder.Play>(second.given.first())
+        assertEquals(1, second.given.count { order -> order is SoundOrder.PlayMusic })
     }
 
     @Test
@@ -353,6 +407,7 @@ class AppTest {
 
     @Test
     fun aWideWindowHasBlackBorders() = app(1160) {
+        skipTheIntro()
         wait(2.0)
         assertShows("boot/logo.idx", it.machine, left = 100)
         val screen = Bitmap.makeFromImage(render(time))

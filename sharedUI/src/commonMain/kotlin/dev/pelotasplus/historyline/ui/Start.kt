@@ -8,7 +8,7 @@ import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
-import dev.pelotasplus.historyline.flow.game
+import dev.pelotasplus.historyline.flow.launcher
 import kotlin.time.Clock
 
 private const val DAY = 86_400_000L
@@ -97,7 +97,7 @@ class Start(
     }
 
     private fun playing(files: GameFiles): Page = try {
-        Page.Playing(files, game(files, ::biosClock, source.storage), makeSpeaker())
+        Page.Playing(files, launcher(files, ::biosClock, source.storage), makeSpeaker())
     } catch (e: ImportException) {
         Page.Ask(e.message)
     }

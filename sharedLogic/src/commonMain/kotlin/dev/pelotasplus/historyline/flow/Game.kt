@@ -7,35 +7,37 @@ import dev.pelotasplus.historyline.render.MenuPainter
 import dev.pelotasplus.historyline.rules.Result
 
 /**
- * The whole program. [clock] gives the counter of the BIOS, 18.2 a second since midnight: a computer builds by chance.
+ * hl.exe alone. [clock] gives the counter of the BIOS, 18.2 a second since midnight: a computer builds by chance.
  */
-fun game(files: GameFiles, clock: () -> Int = { 0 }, storage: Storage = MemoryStorage()): Machine {
+fun game(files: GameFiles, clock: () -> Int = { 0 }, storage: Storage = MemoryStorage()): Machine =
+    Machine(files) { mainProgram(files, clock, storage) }
+
+/** True at the end of a campaign. */
+internal suspend fun Scene.mainProgram(files: GameFiles, clock: () -> Int, storage: Storage): Boolean {
     val painter = MenuPainter(files)
     val films = Films(files)
     val papers = Papers(files, films)
     val fights = FightShow(files)
     var roles: List<Role>? = null
     val menu = Menu(painter, storage) { save, settings -> loaded(files, save, settings, Chance.fromClock(clock()), roles, clock) }
-    return Machine(files) {
-        titles(files)
-        var record: Record? = null
-        while (true) {
-            val chosen = with(menu) { choose(record) }
-            val battle = when (chosen) {
-                is Chosen.Battle -> Battle(files, chosen.settings, Chance.fromClock(clock()), roles, best = chosen.best, clock = clock)
-                is Chosen.Saved -> chosen.loaded.battle
-                Chosen.ToDos -> break
-            }
-            roles = battle.roles
-            flip()
-            if (chosen is Chosen.Battle) newUnits(files, painter, battle.settings.level)
-            val results = play(files, battle, storage, (chosen as? Chosen.Saved)?.loaded, fights)
-            val outcome = with(battle) { Outcome(settings.level, round, score, settings.isComputer, results) }
-            val after = afterBattle(films, papers, painter.levels, outcome, storage, battle.memories.chance.next())
-            if (after.isEnd) break
-            menu.level = after.level
-            record = after.record
+    titles(files)
+    var record: Record? = null
+    while (true) {
+        val chosen = with(menu) { choose(record) }
+        val battle = when (chosen) {
+            is Chosen.Battle -> Battle(files, chosen.settings, Chance.fromClock(clock()), roles, best = chosen.best, clock = clock)
+            is Chosen.Saved -> chosen.loaded.battle
+            Chosen.ToDos -> return false
         }
+        roles = battle.roles
+        flip()
+        if (chosen is Chosen.Battle) newUnits(files, painter, battle.settings.level)
+        val results = play(files, battle, storage, (chosen as? Chosen.Saved)?.loaded, fights)
+        val outcome = with(battle) { Outcome(settings.level, round, score, settings.isComputer, results) }
+        val after = afterBattle(films, papers, painter.levels, outcome, storage, battle.memories.chance.next())
+        if (after.isEnd) return true
+        menu.level = after.level
+        record = after.record
     }
 }
 
