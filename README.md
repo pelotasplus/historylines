@@ -4,8 +4,8 @@ This project brings *Historyline 1914-1918* (Blue Byte, 1992) to modern platform
 strategy game of the First World War, on hexes, for two sides on one split screen. It is rebuilt in
 Kotlin from the German DOS version and checked against it, pixel by pixel.
 
-**This is stage 7 of 8: the campaigns can be played** from the first battle to the last, against the computer or
-by two players at one keyboard, and saved, with the animated sequences of the fights, music and sound.
+**The whole game can be played**, from the intro through both campaigns to the extro, against the computer or by two
+players at one keyboard, and saved, with the animated sequences of the fights, music and sound.
 
 ## What works
 
@@ -23,14 +23,21 @@ by two players at one keyboard, and saved, with the animated sequences of the fi
 - The sequences of the fights. Every page was compared with the original in recorded fights, and for all kinds of
   units with the Python model
 - Music and sound, as on a PC with both an AdLib and a Sound Blaster: the original's driver and mixer, which make
-  the same writes to the chip and the same bytes for the card as in 17 recordings of the original, and the chip
+  the same writes to the chip and the same bytes for the card as in 23 recordings of the original, and the chip
   itself, equal to Nuked OPL3 sample by sample
+- The intro and the extro, with their films, texts and music. They were compared page by page with recordings of the
+  original, with and without Esc
 - Saved games, which the DOS game can load, and the other way round
 - The 320x200 screen, scaled as large as the window allows
 
 Only what the original has will be in it: its screen, its rules, its controls.
 
-Missing until the last stage: the intro and the extro. After the last level of a campaign the game ends.
+## The intro and the extro
+
+The game begins with the intro and, after the last level of a campaign, ends with the extro. Only Esc does anything in
+them. It ends the whole show, but while a book, the murder or the map of Europe moves only that film, so it may have to
+be pressed twice. While a picture fades or moves it is not heard; hold it, then it is. A key held or pressed there does
+nothing in the menu.
 
 ## Controls of the menu
 
@@ -121,6 +128,8 @@ files into its folder `MAP`, or take them from there.
 - When an effect ends, a note of the music that ended meanwhile may be heard again
 - A sample that ends may be followed by a scrap of what was played before it
 - What is said after saving is seen on the left for a moment only
+- Esc ends only the film in the books, the murder and the map of Europe of the intro and extro, and only the pause where
+  their texts pause; everywhere else it ends the whole show
 
 ### Different from the original
 
@@ -128,6 +137,8 @@ files into its folder `MAP`, or take them from there.
   emulator. On a PC of 1992 it depended on the processor and on how much moved in the picture
 - How loud music and samples are against each other was a matter of the sound card. Here the loudest of both are
   equally loud
+- The texts of the intro and extro move at the pace measured in the emulator, like the sequences. On a PC of 1992 it
+  depended on how fast it drew. Files are read at once, so the intro is about a quarter of a minute shorter
 - The music keeps its tempo. On a PC it lost a little time whenever the program was busy
 - A best list that cannot be stored, in a private window for example, is shown but lost without a message
 - A saved game that is damaged is not loaded. The original looks at two bytes only
@@ -144,8 +155,8 @@ files into its folder `MAP`, or take them from there.
 
 | Platform | Status |
 |----------|--------|
-| Desktop (JVM) | Campaigns |
-| Web (Wasm) | Campaigns, not deployed |
+| Desktop (JVM) | Complete; tried on macOS only |
+| Web (Wasm) | Complete, not published; tried in Chrome. Needs a browser with WebAssembly GC, else the page stays black |
 
 ## Getting the game data
 
@@ -174,6 +185,30 @@ development server then start without asking.
 # Build the web release, without anything of the game
 ./gradlew :webApp:wasmJsBrowserDistribution
 ```
+
+### Packages
+
+```bash
+# A package for the system it is built on: .dmg, .msi or .deb, in desktopApp/build/compose/binaries
+./gradlew :desktopApp:packageDistributionForCurrentOS
+```
+
+Each has its own Java and needs nothing else, and each has to be built on its own system. Only the one for macOS has been
+built and tried. They are not signed: after the first try to open such an app, macOS asks for "Open Anyway" under
+Privacy & Security in the settings. `desktopApp/icons/make.sh` makes the icons from the drawing beside it.
+
+### Publishing the web build
+
+Nothing is published yet. The release is the folder `webApp/build/dist/wasmJs/productionExecutable`; put all its files
+into any folder of a web server, for all addresses in them are relative. The server must
+
+- send `.wasm` files as `application/wasm`
+- use HTTPS, except on the same machine
+- compress what it sends, if it can: the `.wasm` files get much smaller
+
+`check-build.sh` makes sure that the build and the jars hold none of the game's files as they were shipped, no kind of
+file that is not their own and no path of the machine that built them. It does not know a file of the game that was
+unpacked or changed. `check.sh` runs it.
 
 ### Modules
 
