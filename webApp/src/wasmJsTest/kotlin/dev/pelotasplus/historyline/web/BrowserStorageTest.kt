@@ -1,0 +1,62 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
+package dev.pelotasplus.historyline.web
+
+import kotlin.js.Promise
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class BrowserStorageTest {
+    private fun test(body: (done: () -> Unit) -> Unit): Promise<JsAny?> = promise { resolve, reject ->
+        try {
+            body { resolve() }
+        } catch (e: Throwable) {
+            reject(e.toString())
+        }
+    }
+
+    private fun reopened(then: (BrowserStorage) -> Unit) = BrowserStorage().apply { open { then(this) } }
+
+    @Test
+    fun whatWasWrittenIsThereAfterOpeningAgain(): Promise<JsAny?> = test { done ->
+        reopened { first ->
+            first.write("05.dat", byteArrayOf(1, -2)) { isWritten ->
+                assertEquals(true, isWritten)
+                reopened {
+                    assertContentEquals(byteArrayOf(1, -2), it.read("05.DAT"))
+                    assertContentEquals(byteArrayOf(1, -2), it.read("05.dat"))
+                    done()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun forgettingTheGameKeepsTheSaves(): Promise<JsAny?> = test { done ->
+        reopened { first ->
+            first.write("06.DAT", byteArrayOf(7)) {
+                BrowserFiles.clear()
+                reopened {
+                    assertContentEquals(byteArrayOf(7), it.read("06.DAT"))
+                    done()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aRefusedWriteKeepsTheOldFile() {
+        var takes = true
+        val storage = BrowserStorage { _, _, onDone -> onDone(takes) }
+        val answers = mutableListOf<Boolean>()
+        storage.write("05.DAT", byteArrayOf(1)) { answers += it }
+        takes = false
+        storage.write("05.DAT", byteArrayOf(2)) { answers += it }
+        storage.write("06.DAT", byteArrayOf(2)) { answers += it }
+        assertEquals(listOf(true, false, false), answers)
+        assertContentEquals(byteArrayOf(1), storage.read("05.DAT"))
+        assertNull(storage.read("06.DAT"))
+    }
+}

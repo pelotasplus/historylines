@@ -24,5 +24,5 @@ class BrowserFilesTest {
     fun clearing(): Promise<JsAny?> = afterSaving(byteArrayOf(1), then = BrowserFiles::clear) { it == null }
 }
 
-private fun promise(body: (resolve: () -> Unit, reject: (String) -> Unit) -> Unit): Promise<JsAny?> =
+internal fun promise(body: (resolve: () -> Unit, reject: (String) -> Unit) -> Unit): Promise<JsAny?> =
     js("new Promise((resolve, reject) => body(() => resolve(null), (message) => reject(new Error(message))))")

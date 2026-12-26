@@ -7,7 +7,10 @@ import org.khronos.webgl.Int8Array
 import org.khronos.webgl.get
 import org.khronos.webgl.set
 
-/** The player's files as one archive in the browser's database. It can refuse, for example in a private window. */
+/**
+ * The browser's database, with the player's files as one archive and those that the game has written.
+ * It can refuse, for example in a private window.
+ */
 internal object BrowserFiles {
     /** Null if nothing is there. */
     fun load(onDone: (ByteArray?) -> Unit) = inStore("readonly", { it.get("game") }) { onDone(it?.unsafeCast<Int8Array>()?.toByteArray()) }
@@ -18,12 +21,31 @@ internal object BrowserFiles {
     }
 
     fun clear() = inStore("readwrite", { it.delete("game") }) {}
+
+    fun saveWritten(name: String, bytes: ByteArray, onDone: (Boolean) -> Unit) {
+        val data = bytes.toInt8Array()
+        inStore("readwrite", { it.put(data, WRITTEN + name) }) { onDone(it != null) }
+    }
+
+    /** By name; none if the database cannot be read. */
+    fun loadWritten(onDone: (Map<String, ByteArray>) -> Unit) = inStore("readonly", { it.getAllKeys(written()) }) { keys ->
+        inStore("readonly", { it.getAll(written()) }) { files ->
+            val names = keys?.unsafeCast<JsArray<JsString>>()?.toList().orEmpty().map { it.toString().removePrefix(WRITTEN) }
+            onDone(names.zip(files?.unsafeCast<JsArray<Int8Array>>()?.toList().orEmpty()) { name, file -> name to file.toByteArray() }.toMap())
+        }
+    }
+
+    private const val WRITTEN = "saved/"
 }
+
+private fun written(): JsAny = js("IDBKeyRange.bound('saved/', 'saved/\\uffff')")
 
 private external interface Store : JsAny {
     fun get(key: String): JsAny
     fun put(value: JsAny, key: String): JsAny
     fun delete(key: String): JsAny
+    fun getAll(range: JsAny): JsAny
+    fun getAllKeys(range: JsAny): JsAny
 }
 
 /** Does one [request]; [onDone] gets its result once it is stored for good, or null if anything failed. */
