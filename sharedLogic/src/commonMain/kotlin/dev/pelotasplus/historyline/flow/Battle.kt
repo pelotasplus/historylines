@@ -146,7 +146,6 @@ internal class Battle(
     }
 
     private companion object {
-        val FRENCH_CAMPAIGN = 0x18..0x2F
         const val SECRECY = 100
         const val HIGHEST_SCORE = 0x7EF4
     }

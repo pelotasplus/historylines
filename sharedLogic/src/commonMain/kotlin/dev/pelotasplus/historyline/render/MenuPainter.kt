@@ -164,7 +164,7 @@ internal class MenuPainter(files: GameFiles) {
         writeInTheMiddle(to, 0xAE, data.texts[5])
         for ((n, best) in list.sortedByDescending { it.score }.withIndex()) {
             val y = 0x38 + LINE * n
-            middle.write(to, 0xAF, y, ByteArray(best.name.length) { best.name[it].code.toByte() })
+            middle.write(to, 0xAF, y, best.letters.takeWhile { it != 0.toByte() }.toByteArray())
             middle.write(to, 0x41, y, best.score.toString().padStart(5, '0').encodeToByteArray())
         }
     }
