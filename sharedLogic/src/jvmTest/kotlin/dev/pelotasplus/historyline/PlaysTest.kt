@@ -8,8 +8,8 @@ import dev.pelotasplus.historyline.flow.BattleSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-internal fun settings(level: Int, computers: List<Boolean>, moveLimit: Int? = null, showsOwnDepotsOnly: Boolean = false) = BattleSettings(
-    level, isWinter = false, isComputer = computers, moveLimit = moveLimit, showsOwnDepotsOnly = showsOwnDepotsOnly,
+internal fun settings(level: Int, computers: List<Boolean>, moveLimit: Int? = null, showsOwnDepotsOnly: Boolean = false, isWinter: Boolean = false) = BattleSettings(
+    level, isWinter = isWinter, isComputer = computers, moveLimit = moveLimit, showsOwnDepotsOnly = showsOwnDepotsOnly,
     palette = 0, hasBattleScenes = false, mouseSide = 0, mouseSpeed = 0,
 )
 

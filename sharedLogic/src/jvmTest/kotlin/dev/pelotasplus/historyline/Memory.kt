@@ -6,14 +6,18 @@ import dev.pelotasplus.historyline.data.RuleTables
 import dev.pelotasplus.historyline.data.grounds
 import dev.pelotasplus.historyline.data.unitTypes
 import dev.pelotasplus.historyline.flow.View
+import dev.pelotasplus.historyline.flow.marksFrom
 import dev.pelotasplus.historyline.render.BattlePainter
 import dev.pelotasplus.historyline.render.Marks
 import dev.pelotasplus.historyline.rules.BattleState
-import dev.pelotasplus.historyline.rules.BattleUnit
 import dev.pelotasplus.historyline.rules.Hexes
 import dev.pelotasplus.historyline.rules.Holder
 import dev.pelotasplus.historyline.rules.Orders
+import dev.pelotasplus.historyline.rules.Result
 import dev.pelotasplus.historyline.rules.SideMap
+import dev.pelotasplus.historyline.rules.holderFrom
+import dev.pelotasplus.historyline.rules.pack
+import dev.pelotasplus.historyline.rules.unitFrom
 import java.io.ByteArrayInputStream
 import java.util.zip.GZIPInputStream
 import kotlin.test.assertEquals
@@ -43,9 +47,9 @@ internal class Memory(name: String, folder: String = "battle") {
         }
         val state = BattleState(hexes, types, types.map { it.flags1 and 2 == 0 }, grounds(at.copy(0x5AB, 175 * 6)), ruleTables, maps)
         types.indices.forEach { t -> for (side in 0..1) state.counts[t][side] = Bytes(typeData, 69 * t + 0x3D).u8(side) }
-        for (n in state.units.indices) state.units[n] = unit(at.at(0x18A4 + 26 * n))
+        for (n in state.units.indices) state.units[n] = unitFrom(at.at(0x18A4 + 26 * n))
         for ((holders, start) in listOf(state.cargos to 0x311E, state.headquarters to 0x38C6, state.depots to 0x38FE, state.factories to 0x3A16)) {
-            for (n in holders.indices) holders[n] = holder(at.at(start + 28 * n))
+            for (n in holders.indices) holders[n] = holderFrom(at.at(start + 28 * n))
         }
         state.removeDepth = at.u8(0x17FA)
         state.used = at.u8(0x4CB4)
@@ -62,30 +66,10 @@ internal class Memory(name: String, folder: String = "battle") {
         return state
     }
 
-    private fun unit(b: Bytes) = BattleUnit(
-        b.u8(0), b.u8(1), b.u8(2), b.u8(3), b.u16(4), b.u16(6), b.u8(8), b.u8(9), b.u8(10),
-        intArrayOf(b.u16(11), b.u16(13)), intArrayOf(b.u8(15), b.u8(16)),
-        b.u16(17), b.u8(19), b.u8(20), b.u8(21), b.u8(22), b.u16(23), b.u8(25),
-    )
-
-    private fun holder(b: Bytes) = Holder(
-        List(2) { side -> IntArray(7) { b.u8(7 * side + it) } }, IntArray(4) { b.u16(14 + 2 * it) },
-        intArrayOf(b.u8(22), b.u8(23)), b.u8(24), b.u16(25), b.u8(27),
-    )
-
     val isWinter = image.u8(LEVEL + 0x15) != 0
     val views: List<View> by lazy { List(2, ::view) }
 
-    val marks: Marks by lazy {
-        val of = at.at(0x3B62)
-        val hexes = state.hexes
-        Marks(hexes.size).also { marks ->
-            for (cell in 0 until hexes.size) for (side in 0..1) for (kind in Marks.Kind.entries) {
-                val bits = of.u8(64 * hexes.row(cell) + hexes.column(cell))
-                marks.set(cell, kind, side, bits shr side and kind.bit != 0)
-            }
-        }
-    }
+    val marks: Marks by lazy { marksFrom(at.at(0x3B62), state.hexes) }
 
     val facts: List<BattlePainter.Facts> by lazy {
         val orders = Orders(state, listOf(null, null))
@@ -125,6 +109,16 @@ internal class Memory(name: String, folder: String = "battle") {
         state.cargos to 0x311E, state.headquarters to 0x38C6, state.depots to 0x38FE, state.factories to 0x3A16,
     ).firstNotNullOf { (holders, start) -> holders.getOrNull((address - STATE - start).takeIf { it >= 0 }?.div(28) ?: -1) }
 
+    /** Null if the battle was given up. */
+    val results: List<Result>? = when (at.u16(0x4DBC)) {
+        0x0F -> listOf(Result.HEADQUARTERS_TAKEN, Result.HEADQUARTERS_LOST)
+        0x10 -> listOf(Result.HEADQUARTERS_LOST, Result.HEADQUARTERS_TAKEN)
+        0x11 -> listOf(Result.WON, Result.LOST)
+        0x12 -> listOf(Result.LOST, Result.WON)
+        0x15 -> listOf(Result.BOTH_GONE, Result.BOTH_GONE)
+        else -> null
+    }
+
     /** The list of what can be built. */
     val builds: List<Int> get() = generateSequence(0) { it + 1 }.map { at.u8(0x17C7 + it) }.takeWhile { it != 0xFF }.toList()
 
@@ -152,15 +146,6 @@ private fun bytes(vararg parts: Any): ByteArray = parts.flatMap { part ->
 }.toByteArray()
 
 private class Word(vararg val values: Int)
-
-/** The 26 bytes of the original. */
-internal fun BattleUnit.pack() = bytes(
-    moves, xp, men, menAir, Word(flags, flags2), type, number, cargo, Word(*pos), dir,
-    Word(target), order, done, holder, other, Word(keptFlags), slot,
-)
-
-/** The 28 bytes of the original. */
-internal fun Holder.pack() = bytes(inside[0], inside[1], Word(*places), yields, worth, Word(flags), unit)
 
 private fun BattleState.holders() =
     listOf("headquarters" to headquarters, "depot" to depots, "factory" to factories, "cargo" to cargos)

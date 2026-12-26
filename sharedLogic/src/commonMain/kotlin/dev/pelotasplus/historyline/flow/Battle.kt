@@ -40,13 +40,14 @@ internal class Battle(
     lastRoles: List<Role>? = null,
     val state: BattleState = battleState(files, settings.level),
     attacker: Int = 1,
+    /** The best score of this level so far. */
+    val best: Int = 0,
+    round: Int = 0,
+    score: Int? = null,
 ) {
     val isWinter = settings.isWinter
     val showsOwnDepotsOnly = settings.showsOwnDepotsOnly
     val code = levels(files.read("codes.dat"))[settings.level].code
-
-    /** The best score of this level so far. */
-    val best = 0
 
     val roles: List<Role> = mapFile(settings.level, "com").let { name ->
         if (name in GameFiles.fileNames) roles(files.read(name)) else lastRoles ?: List(UNIT_TYPES) { Role(0, 0, 0) }
@@ -60,9 +61,9 @@ internal class Battle(
     /** The side that attacks in this phase; the other one moves. */
     var attacker = attacker
         private set
-    var round = 0
+    var round = round
         private set
-    var score = worth()
+    var score = score ?: worth()
         private set
 
     /** By how the units stand against each other at first, seen from the player. */
