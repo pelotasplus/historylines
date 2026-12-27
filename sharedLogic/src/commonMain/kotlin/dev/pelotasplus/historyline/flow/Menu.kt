@@ -53,7 +53,10 @@ internal class Menu(
         val forth = Press()
     }
 
-    private val data = painter.data
+    private val data get() = painter.data
+
+    /** In whose language the page is drawn. */
+    private var drawn = data
     private val choices = data.firstChoices.toMutableList()
     var level = 0
 
@@ -90,6 +93,7 @@ internal class Menu(
         var chosen: Chosen? = null
         while (chosen == null) {
             ticks = 0
+            if (drawn !== data) drawAgain()
             when (act()) {
                 Act.FIRE -> chosen = fire()
                 Act.BACK -> {
@@ -185,7 +189,21 @@ internal class Menu(
     }
 
     private suspend fun Scene.openAgain() {
+        draw()
+        show(painter.middle(number, line))
+    }
+
+    private fun Scene.draw() {
+        drawn = data
         painter.page(page, number, line, choices, code)
+    }
+
+    /** A pointer over nothing goes back to the chosen item: the mouse was elsewhere to change the language. */
+    private suspend fun Scene.drawAgain() {
+        draw()
+        if (painter.lineAt(number, controls.x, controls.y) != null) return show()
+        choose(line)
+        hasHelp = true
         show(painter.middle(number, line))
     }
 

@@ -1,12 +1,27 @@
 package dev.pelotasplus.historyline.data
 
+import dev.pelotasplus.historyline.english.ENGLISH
+
 /** The player's own copy of the game, complete and unchanged. */
-class GameFiles private constructor(private val files: Map<String, ByteArray>) {
+class GameFiles private constructor(private val files: Map<String, ByteArray>, private val speech: Speech = Speech()) {
+    /** Of the moment; none in German. */
+    internal val translation: Translation?
+        get() = when (speech.language) {
+            Language.GERMAN -> null
+            Language.ENGLISH -> ENGLISH
+        }
+
+    /** The same files, whose texts are told as [speech] says. [read] gives the German ones in any case. */
+    fun speaking(speech: Speech) = GameFiles(files, speech)
+
     /** Unpacked if it is packed; [name] in small letters with '/', such as "lib/unit.lib". */
     fun read(name: String): ByteArray {
         val data = requireNotNull(files[name]) { "$name is not a file of the game" }
         return if (Tpwm.isPacked(data)) Tpwm.unpack(data).data else data
     }
+
+    /** A text that scrolls, in the language of the moment. */
+    internal fun text(name: String): ByteArray = translation?.columns?.get(name)?.let { withRuns(read(name), it) } ?: read(name)
 
     /** All files in one piece, for platforms that keep them. */
     fun toArchive(): ByteArray {

@@ -9,15 +9,20 @@ import dev.pelotasplus.historyline.data.MenuItem
 import dev.pelotasplus.historyline.data.Picture
 import dev.pelotasplus.historyline.data.Point
 import dev.pelotasplus.historyline.data.Screen
+import dev.pelotasplus.historyline.data.Translation
 import dev.pelotasplus.historyline.data.levels
 import dev.pelotasplus.historyline.data.pictures
 import dev.pelotasplus.historyline.data.screen
 
 /** The pages, questions and lists of the menu; the numbers are those of THE MAIN MENU in historyline.chani. */
-internal class MenuPainter(files: GameFiles) {
+internal class MenuPainter(private val files: GameFiles) {
     enum class Ground(val file: String) { MENU("mnutit.iff"), BEST("mnuscore.iff"), COUNTRY("mnufahn.iff") }
 
-    val data = MenuData(files.read("mnudata.dat"))
+    private val spoken = mutableMapOf<Translation?, Texts>()
+    private val texts: Texts get() = spoken.getOrPut(files.translation) { Texts(MenuData(files.read("mnudata.dat"), files.translation?.menu)) }
+
+    /** In the language of the moment. */
+    val data: MenuData get() = texts.data
     val levels: List<Level> = levels(files.read("codes.dat"))
 
     private val big = Letters(files, "mnuchr18.lib", 0)
@@ -34,16 +39,20 @@ internal class MenuPainter(files: GameFiles) {
     /** All three grounds have the same. */
     val palette = Palette(grounds.getValue(Ground.MENU).colours)
 
-    /** The original leaves out the last item of a page, whose box in the file is over an arrow in the picture. */
-    private val boxes: List<List<Box>> = data.pages.map { page ->
-        page.items.mapIndexed { line, number ->
-            val item = data.items[number]
-            if (line == page.items.lastIndex) return@mapIndexed item.box
-            val left = page.itemsAt.x
-            val top = page.itemsAt.y + LINE * line
-            Box(left, top, left + item.choices.maxOf(big::width) + 0x27, top + 0x15)
+    private inner class Texts(val data: MenuData) {
+        /** The original leaves out the last item of a page, whose box in the file is over an arrow in the picture. */
+        val boxes: List<List<Box>> = data.pages.map { page ->
+            page.items.mapIndexed { line, number ->
+                val item = data.items[number]
+                if (line == page.items.lastIndex) return@mapIndexed item.box
+                val left = page.itemsAt.x
+                val top = page.itemsAt.y + LINE * line
+                Box(left, top, left + item.choices.maxOf(big::width) + 0x27, top + 0x15)
+            }
         }
     }
+
+    private val boxes get() = texts.boxes
 
     fun ground(to: Framebuffer, ground: Ground, x: Int = 0, y: Int = 0, width: Int = Framebuffer.WIDTH, height: Int = Framebuffer.HEIGHT) {
         val pixels = grounds.getValue(ground).pixels
@@ -137,7 +146,7 @@ internal class MenuPainter(files: GameFiles) {
         writeInTheMiddle(to, 0xAE, data.texts[5])
         for ((n, best) in list.sortedByDescending { it.score }.withIndex()) {
             val y = 0x38 + LINE * n
-            middle.write(to, 0xAF, y, best.letters.takeWhile { it != 0.toByte() }.toByteArray())
+            middle.write(to, 0xAF, y, if (best.isNobody) data.texts[0] else best.letters.takeWhile { it != 0.toByte() }.toByteArray())
             middle.write(to, 0x41, y, best.score.toString().padStart(5, '0').encodeToByteArray())
         }
     }

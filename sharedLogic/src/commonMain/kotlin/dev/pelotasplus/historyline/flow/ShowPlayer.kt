@@ -46,7 +46,7 @@ internal class ShowPlayer(private val files: GameFiles, private val folder: Stri
     fun picture(name: String): ByteArray = screen(read("$name.lbm")).pixels
 
     fun text(name: String, page: ByteArray, width: Int, height: Int, left: Int, top: Int, ink: Int) =
-        ScrollingText(Column(read("$name.txt"), fonts, emptyList(), width, ink, end = END), page, left, top, height)
+        ScrollingText(Column(files.text("$folder/$name.txt"), fonts, emptyList(), width, ink, end = END), page, left, top, height)
 
     // ---- pictures
 

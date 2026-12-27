@@ -85,3 +85,13 @@ internal fun gameTexts(data: ByteArray): List<ByteArray> {
         from.copy(start, length)
     }
 }
+
+/** Those of the language of the moment. */
+internal fun GameFiles.gameTexts(): List<ByteArray> {
+    val german = gameTexts(read("game.txt"))
+    val words = translation?.gameTexts ?: return german
+    return german.mapIndexed { n, text -> words[n]?.takeIf { it != SAME }?.let(::dosLetters) ?: text }
+}
+
+internal fun GameFiles.nameOf(type: UnitType): ByteArray =
+    dosLetters(translation?.units?.get(type.number)?.takeIf { it != SAME } ?: type.name)

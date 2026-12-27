@@ -12,7 +12,7 @@ internal class Newspaper(files: GameFiles, number: Int, before: ColumnLayout.Res
     val film: Int = record.u8(4)
     val music: String = "txt/zwtxt${record.u8(5) + 1}.adl"
     val column = Column(
-        files.read("$name.txt"),
+        files.text("$name.txt"),
         timesFonts(files),
         if (hasPictures) files.pictures("$name.dat") else emptyList(),
         COLUMN_WIDTH, INK, before,

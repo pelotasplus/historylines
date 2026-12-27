@@ -5,15 +5,16 @@ import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.Picture
 import dev.pelotasplus.historyline.data.Screen
 import dev.pelotasplus.historyline.data.SmallFont
+import dev.pelotasplus.historyline.data.Translation
 import dev.pelotasplus.historyline.data.UnitType
-import dev.pelotasplus.historyline.data.dosLetters
 import dev.pelotasplus.historyline.data.gameTexts
+import dev.pelotasplus.historyline.data.nameOf
 import dev.pelotasplus.historyline.data.names
 import dev.pelotasplus.historyline.data.pictures
 import dev.pelotasplus.historyline.data.screen
 
 /** The pictures, texts and colours of the battle screens, see THE BATTLE SCREENS in historyline.chani. */
-internal class BattleArt(files: GameFiles, isWinter: Boolean) {
+internal class BattleArt(private val files: GameFiles, isWinter: Boolean) {
     /** Adds [more] to [colours]; the original's 255 is none at all. */
     class Tint(val colours: IntRange, val more: Int)
 
@@ -21,7 +22,8 @@ internal class BattleArt(files: GameFiles, isWinter: Boolean) {
     private val season = if (isWinter) "w" else "s"
 
     val screen: Screen = screen(files.read("game.iff"))
-    val texts: List<ByteArray> = gameTexts(files.read("game.txt"))
+    private val textsOf = mutableMapOf<Translation?, List<ByteArray>>()
+    val texts: List<ByteArray> get() = textsOf.getOrPut(files.translation) { files.gameTexts() }
     val font = SmallFont(files.read("lib/newchar6.lib"), files.read("lib/newchar6.dat"))
     val hexes = BattleMap(
         program.at(0x2B77, 0x0092),
@@ -62,6 +64,8 @@ internal class BattleArt(files: GameFiles, isWinter: Boolean) {
 
     fun overviewPieces(scale: Int): List<Picture> = overviewPieces[scale - 1]
 
+    fun nameOf(type: UnitType): ByteArray = files.nameOf(type)
+
     private fun colour(number: Int) = colours[number].toInt() and 0xFF
 
     enum class BigUnitAt { ATTACKER, UNIT_SCREEN, HOLDER, DEFENDER }
@@ -78,7 +82,7 @@ internal class BattleArt(files: GameFiles, isWinter: Boolean) {
             pen.page.drawHalf(sky, x, place.y, BIG_UNIT)
             pen.page.drawHalf(picture, x, place.y + type.pictureX / 2, BIG_UNIT)
         }
-        val name = dosLetters(type.name)
+        val name = nameOf(type)
         val isOnBoard = at == BigUnitAt.ATTACKER || at == BigUnitAt.DEFENDER
         pen.write(left + place.textX + if (isOnBoard) 1 else 0x37 - Pen.half(name), place.textY, name, second)
     }

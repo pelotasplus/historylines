@@ -3,6 +3,9 @@ package dev.pelotasplus.historyline.data
 /** [letters] are the six bytes of the file; behind a name the original leaves what its entry had there. */
 class Best(val score: Int, val letters: ByteArray) {
     val name: String get() = cp437(letters)
+
+    /** Nobody can type a blank. */
+    internal val isNobody: Boolean get() = letters.contentEquals(NOBODY)
 }
 
 private const val ENTRIES = 4

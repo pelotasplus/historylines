@@ -1,6 +1,5 @@
 package dev.pelotasplus.historyline.render
 
-import dev.pelotasplus.historyline.data.dosLetters
 import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.flow.View.Sign
 import dev.pelotasplus.historyline.rules.BattleState
@@ -113,7 +112,7 @@ internal class BattlePainter(val art: BattleArt, val pen: Pen, val state: Battle
         flag(pen, unit.side, x + 0x7A, LINE)
         pen.number(if (type.flags1 has TypeFlag.COUNTS_AIR) unit.menAir else unit.men, x + 6, LINE + 1)
         if (unit.xp > 0) page.draw(art.experience[minOf(unit.xp, 6) - 1], x + 0x0E, LINE)
-        if (!unit.isNeutral) pen.write(x + 0x28, LINE + 1, dosLetters(type.name), lineColour(side))
+        if (!unit.isNeutral) pen.write(x + 0x28, LINE + 1, art.nameOf(type), lineColour(side))
     }
 
     fun progress(side: Int, percent: Int) {

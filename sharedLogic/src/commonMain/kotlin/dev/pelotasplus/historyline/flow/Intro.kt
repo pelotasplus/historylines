@@ -14,7 +14,7 @@ internal suspend fun Scene.intro(files: GameFiles) = show(files, "intro") { play
     }
 }
 
-private class Intro(files: GameFiles, private val player: ShowPlayer) {
+private class Intro(private val files: GameFiles, private val player: ShowPlayer) {
     private class Cue(val number: Int, val volume: Int)
 
     private val program = DosProgram(files.read("intro/intro.exe"), DosProgram.INTRO)
@@ -66,7 +66,8 @@ private class Intro(files: GameFiles, private val player: ShowPlayer) {
     private fun write(lines: ByteArray, numbers: IntRange, top: Int) {
         val page = Framebuffer()
         for ((n, line) in numbers.withIndex()) {
-            val text = lines.copyOfRange(LINE * line, LINE * (line + 1)).takeWhile { it != 0.toByte() }.toByteArray()
+            val text = files.translation?.question?.get(line)?.encodeToByteArray()
+                ?: lines.copyOfRange(LINE * line, LINE * (line + 1)).takeWhile { it != 0.toByte() }.toByteArray()
             letters.writeInTheMiddle(page, top + 20 * n, text, 0xB0)
         }
         page.pixels.copyInto(memory)
