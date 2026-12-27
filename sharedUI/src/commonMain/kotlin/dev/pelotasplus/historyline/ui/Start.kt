@@ -41,13 +41,6 @@ class Start(
     var page: Page by mutableStateOf(Page.Looking)
         private set
 
-    /** Names of saved games and lists of the best; null if they are not shown. */
-    var kept: List<String>? by mutableStateOf(null)
-        private set
-
-    var refused: List<String> by mutableStateOf(emptyList())
-        private set
-
     var isMenuOpen: Boolean by mutableStateOf(false)
 
     private val speech = Speech(source.language)
@@ -74,23 +67,7 @@ class Start(
     fun choose() = source.choose(::show)
 
     fun play() {
-        refused = emptyList()
         (page as? Page.Ready)?.let { page = playing(it.files) }
-    }
-
-    fun takeIn() {
-        source.saves?.takeIn {
-            refused = it
-            lookForSaves()
-        }
-    }
-
-    fun saveToDisk(name: String) {
-        source.saves?.saveToDisk(name)
-    }
-
-    private fun lookForSaves() {
-        kept = source.saves?.names
     }
 
     /** Before the app ends. */
@@ -101,7 +78,6 @@ class Start(
     /** After the game has ended. */
     fun leave() {
         close()
-        lookForSaves()
         val files = (page as? Page.Playing)?.files ?: return
         if (source.waitsForPlayer) page = Page.Ready(files) else onLeave()
     }
@@ -113,7 +89,6 @@ class Start(
     }
 
     private fun show(found: Found) {
-        lookForSaves()
         page = when (found) {
             Found.Nothing -> Page.Ask(null)
             is Found.Problem -> Page.Ask(found.message)

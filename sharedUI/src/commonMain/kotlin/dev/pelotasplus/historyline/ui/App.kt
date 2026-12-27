@@ -4,16 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,17 +51,6 @@ private fun Ask(problem: String?, onChoose: () -> Unit) = StartPage {
 @Composable
 private fun Ready(start: Start) = StartPage {
     Button(start::play) { Text("Play") }
-    start.kept?.let { Kept(it, start.refused, start::takeIn, start::saveToDisk) }
-}
-
-@Composable
-private fun Kept(names: List<String>, refused: List<String>, onTakeIn: () -> Unit, onSave: (String) -> Unit) {
-    if (names.isNotEmpty()) {
-        Message("Saved games and lists of the best, to save to disk:")
-        FlowRow(horizontalArrangement = Arrangement.Center) { for (name in names) TextButton({ onSave(name) }) { Text(name) } }
-    }
-    OutlinedButton(onTakeIn) { Text("Take in saved games") }
-    if (refused.isNotEmpty()) Message("Not files of the game, or not stored: ${refused.joinToString()}", MaterialTheme.colorScheme.error)
 }
 
 @Composable

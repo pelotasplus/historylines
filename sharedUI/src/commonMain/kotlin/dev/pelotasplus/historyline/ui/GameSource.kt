@@ -24,19 +24,6 @@ interface GameSource {
     /** What the game has written before is there once [find] has called back. */
     val storage: Storage
 
-    /** Null where the player reaches them without the game's help. */
-    val saves: Saves?
-
     /** As the player left it; German at first. */
     var language: Language
-}
-
-/** Saved games and lists of the best, to be exchanged with the DOS game. */
-interface Saves {
-    val names: List<String>
-
-    /** Asks for files; [onDone] gets the names of those that were refused. It does not call back when the player cancels. */
-    fun takeIn(onDone: (refused: List<String>) -> Unit)
-
-    fun saveToDisk(name: String)
 }

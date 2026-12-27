@@ -5,7 +5,6 @@ import dev.pelotasplus.historyline.flow.MemoryStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 /** What needs the game's files is tested in :desktopApp. */
@@ -25,21 +24,7 @@ class StartTest {
 
         override val waitsForPlayer = false
         override val storage = MemoryStorage()
-        override val saves: Kept? = null
         override var language = Language.GERMAN
-    }
-
-    private class Kept(override var names: List<String>, private val refused: List<String>) : Saves {
-        override fun takeIn(onDone: (List<String>) -> Unit) {
-            names = names + "07.DAT"
-            onDone(refused)
-        }
-
-        override fun saveToDisk(name: String) = Unit
-    }
-
-    private fun prepared(saves: Kept?) = object : GameSource by Prepared(Found.Nothing) {
-        override val saves = saves
     }
 
     private fun Start.problem() = assertIs<Start.Page.Ask>(page).problem
@@ -84,15 +69,6 @@ class StartTest {
     }
 
     @Test
-    fun keptGamesAreThereAtTheStartAndAfterTakingIn() {
-        val start = Start(prepared(Kept(listOf("00.HI", "05.DAT"), listOf("10.DAT")))).apply { begin() }
-        assertEquals(listOf("00.HI", "05.DAT"), start.kept)
-        start.takeIn()
-        assertEquals(listOf("00.HI", "05.DAT", "07.DAT"), start.kept)
-        assertEquals(listOf("10.DAT"), start.refused)
-    }
-
-    @Test
     fun theLanguageIsThatOfTheSourceAndGoesBackToIt() {
         val source = Prepared(Found.Nothing).apply { language = Language.ENGLISH }
         val start = Start(source)
@@ -101,6 +77,4 @@ class StartTest {
         assertEquals(Language.GERMAN to Language.GERMAN, start.language to source.language)
     }
 
-    @Test
-    fun withoutAPlaceForThemNoGamesAreShown() = assertNull(Start(prepared(null)).apply { begin() }.kept)
 }

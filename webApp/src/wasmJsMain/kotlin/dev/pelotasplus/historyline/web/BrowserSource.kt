@@ -22,7 +22,6 @@ import org.w3c.xhr.XMLHttpRequestResponseType
 /** The folder is read in the browser and sent nowhere. */
 internal class BrowserSource(private val kept: () -> String? = { tryToRead(window) }) : GameSource {
     override val storage = BrowserStorage()
-    override val saves = BrowserSaves(storage)
 
     /** Browsers allow no sound before the player's first click. */
     override val waitsForPlayer = true

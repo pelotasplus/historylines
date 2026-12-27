@@ -7,7 +7,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import dev.pelotasplus.historyline.audio.SoundOrder
-import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.flow.game
 import dev.pelotasplus.historyline.ui.Keyboard
 import dev.pelotasplus.historyline.ui.Start
@@ -18,7 +17,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 
@@ -245,19 +243,6 @@ class AppTest : InTheApp() {
     }
 
     @Test
-    fun whatTheGameSavedIsOnTheStartPage() {
-        val kept = Kept(emptyList())
-        app(start = start(waits = true, kept)) {
-            frame()
-            assertEquals(emptyList(), it.kept)
-            it.play()
-            kept.names = listOf("05.DAT")
-            toDos()
-            assertEquals(listOf("05.DAT"), it.kept)
-        }
-    }
-
-    @Test
     fun aBattleIsLoadedAndSavedInTheOwnFolder() {
         val own = File(Files.createTempDirectory("historyline").toFile(), "new")
         val save = File(captures, "battle/save-00.dat")
@@ -276,9 +261,6 @@ class AppTest : InTheApp() {
         }
         own.parentFile.deleteRecursively()
     }
-
-    @Test
-    fun theDesktopShowsNoSavedGames() = assertNull(DesktopSource(null, folder, File("unused"), File("unused"), MemoryStorage(), { null }).saves)
 
     @Test
     fun aWideWindowHasBlackBorders() = app(1160) {

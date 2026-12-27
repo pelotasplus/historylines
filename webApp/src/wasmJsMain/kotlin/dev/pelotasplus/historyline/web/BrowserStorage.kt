@@ -8,8 +8,6 @@ internal class BrowserStorage(
 ) : Storage {
     private val files = mutableMapOf<String, ByteArray>()
 
-    val names: List<String> get() = files.keys.sorted()
-
     fun open(onOpen: () -> Unit) = BrowserFiles.loadWritten {
         files += it
         onOpen()

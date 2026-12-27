@@ -122,8 +122,7 @@ sound. If there is no sound device, the game is silent.
 ### Saved games
 
 There are ten, `00.DAT` to `09.DAT`. Load them in the menu under EXTRAS. The lists of the best are `00.HI` to
-`71.HI`, one for each level. The desktop app keeps both in `~/.historyline`, the web build in the browser; there
-the start page saves them to disk and takes them in. A file that is taken in replaces the one with its name.
+`71.HI`, one for each level. The desktop app keeps both in `~/.historyline`, the web build in the browser.
 
 They are the files of the DOS game. To exchange them, put the `.DAT` files beside its `HL.EXE` and the `.HI`
 files into its folder `MAP`, or take them from there.

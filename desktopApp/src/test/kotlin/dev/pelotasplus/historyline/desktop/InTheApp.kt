@@ -25,7 +25,6 @@ import dev.pelotasplus.historyline.flow.game
 import dev.pelotasplus.historyline.ui.App
 import dev.pelotasplus.historyline.ui.GameSource
 import dev.pelotasplus.historyline.ui.Keyboard
-import dev.pelotasplus.historyline.ui.Saves
 import dev.pelotasplus.historyline.ui.Speaker
 import dev.pelotasplus.historyline.ui.Start
 import java.io.File
@@ -63,16 +62,10 @@ abstract class InTheApp {
         override fun close() { isClosed = true }
     }
 
-    internal class Kept(override var names: List<String>) : Saves {
-        override fun takeIn(onDone: (List<String>) -> Unit) = Unit
-        override fun saveToDisk(name: String) = Unit
-    }
-
-    internal fun start(waits: Boolean = false, kept: Kept? = null, storage: Storage = MemoryStorage(), language: File = File.createTempFile("language", null).apply { deleteOnExit() }): Start {
+    internal fun start(waits: Boolean = false, storage: Storage = MemoryStorage(), language: File = File.createTempFile("language", null).apply { deleteOnExit() }): Start {
         val source = DesktopSource(folder.path, folder, File("unused"), language, storage, { null }) { work, done -> done(work()) }
         val waiting = object : GameSource by source {
             override val waitsForPlayer = waits
-            override val saves = kept
         }
         return Start(waiting, { hasLeft++ }) { Remembering().also { speakers += it } }
     }
