@@ -38,6 +38,7 @@ Apart from the language only what the original has will be in it: its screen, it
 "Debug" in the upper right corner opens a menu that switches the language at any time. The main menu changes as soon as
 "Debug" is closed, everything else when it is drawn next: a message, a newspaper or a text of the intro that is already
 there stays as it is. The game stands still while the menu is open. The next start begins in the language chosen last.
+"Keyboard shortcuts" in the same menu lists the keys.
 
 - German is the reference: every comparison with the original is made in it, and it is the language of the first start
 - Rules, saved games and lists are the same in both languages. A name typed or saved stays as it is
