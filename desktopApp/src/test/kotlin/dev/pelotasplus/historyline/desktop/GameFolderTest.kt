@@ -139,18 +139,6 @@ class GameFolderTest {
         assertIs<Start.Page.Playing>(start(source(default = shipped())).apply { begin() }.page)
     }
 
-    private class Waiting(source: GameSource) : GameSource by source {
-        override val waitsForPlayer = true
-    }
-
-    @Test
-    fun whereThePlayerStartsIt() {
-        val start = start(Waiting(source(default = shipped()))).apply { begin() }
-        assertIs<Start.Page.Ready>(start.page)
-        start.play()
-        assertIs<Start.Page.Playing>(start.page)
-    }
-
     @Test
     fun theLanguageIsKept() {
         assertEquals(Language.GERMAN, source().language)

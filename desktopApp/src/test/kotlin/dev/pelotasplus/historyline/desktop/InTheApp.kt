@@ -23,7 +23,6 @@ import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.flow.game
 import dev.pelotasplus.historyline.ui.App
-import dev.pelotasplus.historyline.ui.GameSource
 import dev.pelotasplus.historyline.ui.Keyboard
 import dev.pelotasplus.historyline.ui.Speaker
 import dev.pelotasplus.historyline.ui.Start
@@ -62,12 +61,9 @@ abstract class InTheApp {
         override fun close() { isClosed = true }
     }
 
-    internal fun start(waits: Boolean = false, storage: Storage = MemoryStorage(), language: File = File.createTempFile("language", null).apply { deleteOnExit() }): Start {
+    internal fun start(onLeave: (() -> Unit)? = { hasLeft++ }, storage: Storage = MemoryStorage(), language: File = File.createTempFile("language", null).apply { deleteOnExit() }): Start {
         val source = DesktopSource(folder.path, folder, File("unused"), language, storage, { null }) { work, done -> done(work()) }
-        val waiting = object : GameSource by source {
-            override val waitsForPlayer = waits
-        }
-        return Start(waiting, { hasLeft++ }) { Remembering().also { speakers += it } }
+        return Start(source, onLeave) { Remembering().also { speakers += it } }
     }
 
     internal fun app(width: Int = 960, start: Start = start(), test: ImageComposeScene.(Start) -> Unit) {

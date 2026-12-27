@@ -30,7 +30,6 @@ fun App(start: Start, keyboard: Keyboard = Keyboard(LocalWindowInfo.current.isWi
             when (val page = start.page) {
                 Start.Page.Looking -> Message("Reading the game's files...")
                 is Start.Page.Ask -> Ask(page.problem, start::choose)
-                is Start.Page.Ready -> Ready(start)
                 is Start.Page.Playing -> GameScreen(page, keyboard.copy(isHere = keyboard.isHere && !start.isMenuOpen), start::leave)
             }
             DebugMenu(
@@ -46,11 +45,6 @@ private fun Ask(problem: String?, onChoose: () -> Unit) = StartPage {
     Message("You need your own copy of Historyline 1914-1918 (Blue Byte, 1992), the German DOS release.")
     Button(onChoose) { Text("Choose the game's folder") }
     problem?.let { Message(it, MaterialTheme.colorScheme.error) }
-}
-
-@Composable
-private fun Ready(start: Start) = StartPage {
-    Button(start::play) { Text("Play") }
 }
 
 @Composable

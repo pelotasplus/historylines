@@ -23,9 +23,6 @@ import org.w3c.xhr.XMLHttpRequestResponseType
 internal class BrowserSource(private val kept: () -> String? = { tryToRead(window) }) : GameSource {
     override val storage = BrowserStorage()
 
-    /** Browsers allow no sound before the player's first click. */
-    override val waitsForPlayer = true
-
     override var language: Language
         get() = languageOf(kept())
         set(value) {

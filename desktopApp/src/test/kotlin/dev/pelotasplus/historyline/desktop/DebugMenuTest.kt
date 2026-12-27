@@ -60,11 +60,18 @@ class DebugMenuTest : InTheApp() {
     private fun ImageComposeScene.colour(at: Offset) = Bitmap.makeFromImage(render(time)).getColor(at.x.toInt(), at.y.toInt())
 
     @Test
-    fun theButtonOpensAndClosesThePanelOnTheStartPage() = app(start = start(waits = true)) {
-        wait(0.2)
-        assertIs<Start.Page.Ready>(it.page)
-        speak(it, Language.ENGLISH)
-        speak(it, Language.GERMAN)
+    fun theButtonOpensAndClosesThePanelOnTheStartPage() {
+        val own = Files.createTempDirectory("historyline").toFile()
+        val missing = DesktopSource(null, File(folder, "nowhere"), File(own, "settings"), File(own, "language.txt"), MemoryStorage(), { null }) {
+            work, done -> done(work())
+        }
+        app(start = Start(missing, makeSpeaker = { Remembering().also { speakers += it } })) {
+            wait(0.2)
+            assertIs<Start.Page.Ask>(it.page)
+            speak(it, Language.ENGLISH)
+            speak(it, Language.GERMAN)
+        }
+        own.deleteRecursively()
     }
 
     @Test

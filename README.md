@@ -116,8 +116,8 @@ direction. All other combinations stay the browser's.
 
 ### Sound
 
-A browser lets it start with the first key or click. Without the keyboard the game stands still, and so does its
-sound. If there is no sound device, the game is silent.
+The game starts at once. A browser lets the sound start with the first key or click; without the keyboard the
+game stands still, and so does its sound. If there is no sound device, the game is silent.
 
 ### Saved games
 

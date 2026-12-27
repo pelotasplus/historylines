@@ -53,8 +53,6 @@ internal class DesktopSource(
     private val ask: () -> File?,
     private val run: (work: () -> Found, done: (Found) -> Unit) -> Unit = ::inBackground,
 ) : GameSource {
-    override val waitsForPlayer = false
-
     override var language: Language
         get() = languageOf(try { languageFile.takeIf { it.isFile }?.readText() } catch (_: IOException) { null })
         set(value) {

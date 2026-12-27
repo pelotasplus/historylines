@@ -139,14 +139,11 @@ class AppTest : InTheApp() {
     }
 
     @Test
-    fun toDosLeadsBackToTheStartPage() = app(start = start(waits = true)) {
+    fun toDosStartsANewGameWithoutAnExit() = app(start = start(onLeave = null)) {
         frame()
-        assertIs<Start.Page.Ready>(it.page)
-        it.play()
         val first = it.machine
         toDos()
-        assertIs<Start.Page.Ready>(it.page)
-        it.play()
+        assertIs<Start.Page.Playing>(it.page)
         assertNotSame(first, it.machine)
         skipTheIntro()
         wait(2.0)
@@ -184,11 +181,9 @@ class AppTest : InTheApp() {
     }
 
     @Test
-    fun aSecondGameBeginsWithTheIntro() = app(start = start(waits = true)) {
+    fun aSecondGameBeginsWithTheIntro() = app(start = start(onLeave = null)) {
         frame()
-        it.play()
         toDos()
-        it.play()
         wait(20.0)
         val (first, second) = speakers
         assertTrue(first.isClosed && !second.isClosed)
@@ -230,12 +225,10 @@ class AppTest : InTheApp() {
     }
 
     @Test
-    fun leavingClosesItAndASecondGameGetsANewOne() = app(start = start(waits = true)) {
+    fun leavingClosesItAndASecondGameGetsANewOne() = app(start = start(onLeave = null)) {
         frame()
-        it.play()
         toDos()
-        assertTrue(speakers.single().isClosed)
-        it.play()
+        assertTrue(speakers.first().isClosed)
         wait(0.2)
         assertEquals(listOf(false, true), speakers.map { speaker -> speaker.isOn && !speaker.isClosed })
         it.close()

@@ -21,13 +21,12 @@ private fun biosClock(): Int = (Clock.System.now().toEpochMilliseconds() % DAY *
 /** The way from the start page to the game. */
 class Start(
     private val source: GameSource,
-    private val onLeave: () -> Unit = {},
+    private val onLeave: (() -> Unit)? = null,
     private val makeSpeaker: () -> Speaker = ::Speaker,
 ) {
     sealed interface Page {
         data object Looking : Page
         class Ask(val problem: String?) : Page
-        class Ready(val files: GameFiles) : Page
         class Playing(val files: GameFiles, val machine: Machine, internal val speaker: Speaker) : Page {
             private val board = SoundBoard(files)
 
@@ -66,10 +65,6 @@ class Start(
 
     fun choose() = source.choose(::show)
 
-    fun play() {
-        (page as? Page.Ready)?.let { page = playing(it.files) }
-    }
-
     /** Before the app ends. */
     fun close() {
         (page as? Page.Playing)?.speaker?.close()
@@ -79,7 +74,7 @@ class Start(
     fun leave() {
         close()
         val files = (page as? Page.Playing)?.files ?: return
-        if (source.waitsForPlayer) page = Page.Ready(files) else onLeave()
+        if (onLeave != null) onLeave() else page = playing(files)
     }
 
     private fun playing(files: GameFiles): Page = try {
@@ -92,7 +87,7 @@ class Start(
         page = when (found) {
             Found.Nothing -> Page.Ask(null)
             is Found.Problem -> Page.Ask(found.message)
-            is Found.Game -> if (source.waitsForPlayer) Page.Ready(found.files) else playing(found.files)
+            is Found.Game -> playing(found.files)
         }
     }
 }

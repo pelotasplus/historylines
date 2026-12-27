@@ -42,6 +42,7 @@ private class WebSpeaker(private val context: AudioContext) : Speaker {
     /** Until the browser lets the sound start for the first time. Later pauses are short, and nothing is lost in them. */
     private var kept = emptyList<SoundOrder>()
     private var hasRun = false
+    private var hasSounded = false
 
     init {
         Waker.speaker = this
@@ -76,10 +77,12 @@ private class WebSpeaker(private val context: AudioContext) : Speaker {
     }
 
     fun wake() {
-        if (!isOn || context.state == RUNNING) return
+        if (context.state != RUNNING) hasSounded = false
+        if (hasSounded) return
         context.resume().ignoreRefusal()
         // Safari also wants something played.
         play(context.createBuffer(1, 1, rate), 0.0)
+        hasSounded = true
     }
 
     private fun play(buffer: AudioBuffer, at: Double) = context.createBufferSource().run {

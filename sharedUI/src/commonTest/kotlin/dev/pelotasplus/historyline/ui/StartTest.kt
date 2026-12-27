@@ -22,7 +22,6 @@ class StartTest {
             chosen.removeAt(0)?.let(onFound)
         }
 
-        override val waitsForPlayer = false
         override val storage = MemoryStorage()
         override var language = Language.GERMAN
     }

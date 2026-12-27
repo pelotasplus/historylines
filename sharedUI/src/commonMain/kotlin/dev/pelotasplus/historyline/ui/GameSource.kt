@@ -18,9 +18,6 @@ interface GameSource {
     /** Asks for the folder; does not call back when the player cancels. */
     fun choose(onFound: (Found) -> Unit)
 
-    /** The start page is shown even when the files are there. */
-    val waitsForPlayer: Boolean
-
     /** What the game has written before is there once [find] has called back. */
     val storage: Storage
 
