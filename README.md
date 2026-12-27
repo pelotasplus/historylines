@@ -29,8 +29,21 @@ players at one keyboard, and saved, with the animated sequences of the fights, m
   original, with and without Esc
 - Saved games, which the DOS game can load, and the other way round
 - The 320x200 screen, scaled as large as the window allows
+- The texts in German, as they are in the game, or in English
 
-Only what the original has will be in it: its screen, its rules, its controls.
+Apart from the language only what the original has will be in it: its screen, its rules, its controls.
+
+## German and English
+
+"Debug" in the upper right corner opens a menu that switches the language at any time. The main menu changes as soon as
+"Debug" is closed, everything else when it is drawn next: a message, a newspaper or a text of the intro that is already
+there stays as it is. The game stands still while the menu is open. The next start begins in the language chosen last.
+
+- German is the reference: every comparison with the original is made in it, and it is the language of the first start
+- Rules, saved games and lists are the same in both languages. A name typed or saved stays as it is
+- Words that are painted into pictures stay German: the heads of some newspapers, names on the map of Europe, signs
+- The English texts are a translation made for this project from the German ones, and not those of the English version
+  that Blue Byte sold. The files of the German release are needed for both
 
 ## The intro and the extro
 
@@ -166,8 +179,8 @@ into it, and the web build sends nothing anywhere.
 
 | Platform | What is kept |
 |----------|--------------|
-| Desktop | The folder's path, in `~/.historyline/game-folder.txt`; saved games and lists beside it |
-| Web | The files, in the browser's IndexedDB, until "Forget the game's files"; saved games and lists stay even then |
+| Desktop | The folder's path, in `~/.historyline/game-folder.txt`; the language in `language.txt`, saved games and lists beside it |
+| Web | The files, in the browser's IndexedDB, until "Forget the game's files"; saved games, lists and the language stay even then |
 
 For development, copy the files into `game-data/`, which git ignores: the desktop app and the
 development server then start without asking.
@@ -199,7 +212,7 @@ Privacy & Security in the settings. `desktopApp/icons/make.sh` makes the icons f
 
 ### Publishing the web build
 
-Nothing is published yet. The release is the folder `webApp/build/dist/wasmJs/productionExecutable`; put all its files
+Nothing is published yet; for the English texts see [Legal](#legal). The release is the folder `webApp/build/dist/wasmJs/productionExecutable`; put all its files
 into any folder of a web server, for all addresses in them are relative. The server must
 
 - send `.wasm` files as `application/wasm`
@@ -254,3 +267,6 @@ the tests; see [Getting the game data](#getting-the-game-data).
 
 *Historyline 1914-1918* belongs to its owners; this project is not affiliated with or endorsed by
 any of them.
+
+The English texts are a translation of the game's own. The rights to them have to be settled before a build that
+holds them is published.
