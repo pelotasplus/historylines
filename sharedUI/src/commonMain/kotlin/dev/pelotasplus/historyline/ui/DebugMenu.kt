@@ -17,7 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +52,7 @@ internal fun DebugMenu(
 @Composable
 private fun Panel(onClose: () -> Unit, language: Language, onLanguage: (Language) -> Unit) {
     val focus = remember { FocusRequester() }
+    var hasShortcuts by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(Unit) {
         // After a click a button takes no focus otherwise.
@@ -56,7 +60,7 @@ private fun Panel(onClose: () -> Unit, language: Language, onLanguage: (Language
         focus.requestFocus()
     }
     Column(
-        Modifier.padding(8.dp).width(180.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        Modifier.padding(8.dp).width(if (hasShortcuts) 400.dp else 180.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             // Else clicks between the buttons reach the start page.
             .pointerInput(Unit) {}
             .padding(8.dp),
@@ -67,6 +71,8 @@ private fun Panel(onClose: () -> Unit, language: Language, onLanguage: (Language
             Language.GERMAN -> Line("Language: German", { onLanguage(Language.ENGLISH) })
             Language.ENGLISH -> Line("Language: English", { onLanguage(Language.GERMAN) })
         }
+        Line("Keyboard shortcuts", { hasShortcuts = !hasShortcuts })
+        if (hasShortcuts) Shortcuts()
     }
 }
 

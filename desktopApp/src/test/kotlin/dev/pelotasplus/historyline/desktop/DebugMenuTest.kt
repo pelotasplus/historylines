@@ -163,7 +163,7 @@ class DebugMenuTest : InTheApp() {
     fun tabStaysInThePanel() = app {
         toTheMenu()
         open()
-        repeat(2) { press(Key.Tab) }
+        repeat(3) { press(Key.Tab) }
         press(Key.Enter, '\r')
         assertFalse(it.isMenuOpen)
     }
@@ -235,6 +235,25 @@ class DebugMenuTest : InTheApp() {
         assertEquals(panel, colour(Offset(PANEL_LEFT, 12f)))
     }
 
+    @Test
+    fun theShortcutsAreShownAndHidden() = app {
+        toTheMenu()
+        open()
+        val game = it.picture()
+        val panel = colour(Offset(PANEL_LEFT, 12f))
+        assertNotEquals(panel, colour(IN_THE_SHORTCUTS))
+        press(SHORTCUTS)
+        assertEquals(panel, colour(IN_THE_SHORTCUTS))
+        assertEquals(game, it.picture())
+        press(SHORTCUTS)
+        assertNotEquals(panel, colour(IN_THE_SHORTCUTS))
+        press(SHORTCUTS)
+        shut()
+        assertFalse(it.isMenuOpen)
+        open()
+        assertNotEquals(panel, colour(IN_THE_SHORTCUTS))
+    }
+
     private fun ImageComposeScene.change(start: Start) = speak(start, Language.entries.first { it != start.language })
 
     @Test
@@ -272,6 +291,8 @@ class DebugMenuTest : InTheApp() {
         val BUTTON = Offset(920f, 22f)
         val CLOSE = Offset(862f, 36f)
         val LANGUAGE = Offset(862f, 80f)
+        val SHORTCUTS = Offset(862f, 124f)
+        val IN_THE_SHORTCUTS = Offset(558f, 160f)
         const val PANEL_LEFT = 776f
     }
 }
