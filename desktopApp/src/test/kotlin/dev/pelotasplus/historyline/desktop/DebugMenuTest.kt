@@ -64,9 +64,6 @@ class DebugMenuTest : InTheApp() {
         wait(0.2)
         assertIs<Start.Page.Ready>(it.page)
         speak(it, Language.ENGLISH)
-        it.forget()
-        wait(0.2)
-        assertIs<Start.Page.Ask>(it.page)
         speak(it, Language.GERMAN)
     }
 

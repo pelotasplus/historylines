@@ -53,7 +53,6 @@ internal class DesktopSource(
     private val ask: () -> File?,
     private val run: (work: () -> Found, done: (Found) -> Unit) -> Unit = ::inBackground,
 ) : GameSource {
-    override val forget = null
     override val waitsForPlayer = false
     override val saves = null
 

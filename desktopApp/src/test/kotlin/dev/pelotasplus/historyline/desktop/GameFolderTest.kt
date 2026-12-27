@@ -140,9 +140,7 @@ class GameFolderTest {
     }
 
     private class Waiting(source: GameSource) : GameSource by source {
-        var forgotten = 0
         override val waitsForPlayer = true
-        override val forget = { forgotten++; Unit }
     }
 
     @Test
@@ -151,14 +149,6 @@ class GameFolderTest {
         assertIs<Start.Page.Ready>(start.page)
         start.play()
         assertIs<Start.Page.Playing>(start.page)
-    }
-
-    @Test
-    fun forgetting() {
-        val source = Waiting(source(default = shipped()))
-        val start = Start(source).apply { begin(); forget() }
-        assertEquals(1, source.forgotten)
-        assertNull(assertIs<Start.Page.Ask>(start.page).problem)
     }
 
     @Test

@@ -18,9 +18,6 @@ interface GameSource {
     /** Asks for the folder; does not call back when the player cancels. */
     fun choose(onFound: (Found) -> Unit)
 
-    /** Null where no files are kept. */
-    val forget: (() -> Unit)?
-
     /** The start page is shown even when the files are there. */
     val waitsForPlayer: Boolean
 

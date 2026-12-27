@@ -36,7 +36,7 @@ class BrowserStorageTest {
     }
 
     @Test
-    fun forgettingTheGameKeepsTheSaves(): Promise<JsAny?> = test { done ->
+    fun clearingTheGameKeepsTheSaves(): Promise<JsAny?> = test { done ->
         reopened { first ->
             first.write("06.DAT", byteArrayOf(7)) {
                 BrowserFiles.clear()

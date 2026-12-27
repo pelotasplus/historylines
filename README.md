@@ -180,7 +180,7 @@ into it, and the web build sends nothing anywhere.
 | Platform | What is kept |
 |----------|--------------|
 | Desktop | The folder's path, in `~/.historyline/game-folder.txt`; the language in `language.txt`, saved games and lists beside it |
-| Web | The files, in the browser's IndexedDB, until "Forget the game's files"; saved games, lists and the language stay even then |
+| Web | The files, in the browser's IndexedDB; saved games, lists and the language stay with them |
 
 For development, copy the files into `game-data/`, which git ignores: the desktop app and the
 development server then start without asking.

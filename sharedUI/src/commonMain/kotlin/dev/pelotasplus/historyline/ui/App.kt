@@ -55,7 +55,6 @@ private fun Ask(problem: String?, onChoose: () -> Unit) = StartPage {
 private fun Ready(start: Start) = StartPage {
     Button(start::play) { Text("Play") }
     start.kept?.let { Kept(it, start.refused, start::takeIn, start::saveToDisk) }
-    if (start.canForget) OutlinedButton(start::forget) { Text("Forget the game's files") }
 }
 
 @Composable

@@ -62,7 +62,6 @@ class Start(
             source.language = value
         }
 
-    val canForget: Boolean get() = source.forget != null
     private var hasBegun = false
 
     /** Only the first call counts: a platform may have to build its screen again. */
@@ -77,11 +76,6 @@ class Start(
     fun play() {
         refused = emptyList()
         (page as? Page.Ready)?.let { page = playing(it.files) }
-    }
-
-    fun forget() {
-        source.forget?.invoke()
-        page = Page.Ask(null)
     }
 
     fun takeIn() {

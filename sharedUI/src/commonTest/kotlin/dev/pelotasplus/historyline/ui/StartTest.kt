@@ -23,7 +23,6 @@ class StartTest {
             chosen.removeAt(0)?.let(onFound)
         }
 
-        override val forget = null
         override val waitsForPlayer = false
         override val storage = MemoryStorage()
         override val saves: Kept? = null
