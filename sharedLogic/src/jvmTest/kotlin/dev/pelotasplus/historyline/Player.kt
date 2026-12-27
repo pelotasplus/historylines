@@ -6,6 +6,7 @@ import dev.pelotasplus.historyline.Scan.F1
 import dev.pelotasplus.historyline.Scan.SPACE
 import dev.pelotasplus.historyline.Scan.UP
 import dev.pelotasplus.historyline.computer.Chance
+import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.flow.Battle
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Loaded
@@ -42,9 +43,10 @@ internal class Player(
     loser: Int,
     round: Int = 1,
     hasLastFight: Boolean = false,
-    program: (Storage) -> Machine = { game(Original.files, storage = it) },
+    files: GameFiles = Original.files,
+    program: (Storage) -> Machine = { game(files, storage = it) },
 ) {
-    val painter = MenuPainter(Original.files)
+    val painter = MenuPainter(files)
     val storage = MemoryStorage().apply { write("05.DAT", decided(level, loser, round, hasLastFight)) {} }
     val machine: Machine = program(storage)
     var music: String? = null

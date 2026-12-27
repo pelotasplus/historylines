@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline
 
 import dev.pelotasplus.historyline.computer.Chance
+import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.flow.Battle
 import dev.pelotasplus.historyline.flow.BattleInput
 import dev.pelotasplus.historyline.flow.BattleLoop
@@ -12,9 +13,16 @@ import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.render.Framebuffer
 import java.security.MessageDigest
 
-/** A battle of the original frame by frame, see ../tools/frames.py. */
-internal class Frames private constructor(private val name: String, private val rows: List<List<String>>) {
-    constructor(name: String) : this(name, recording(name))
+/**
+ * A battle of the original frame by frame, see ../tools/frames.py. With other [files] than the original's, which may be
+ * in another language, all but the pictures is compared.
+ */
+internal class Frames private constructor(
+    private val name: String, private val rows: List<List<String>>, private val files: GameFiles, private val onPage: (Framebuffer) -> Unit,
+) {
+    constructor(name: String, files: GameFiles = Original.files, onPage: (Framebuffer) -> Unit = {}) : this(name, recording(name), files, onPage)
+
+    private val hasPictures get() = files === Original.files
 
     private val first = Memory("$name-first", "frames")
     private val inputs = rows.filter { it[0] in INPUTS }
@@ -26,8 +34,8 @@ internal class Frames private constructor(private val name: String, private val 
     fun row(kind: String, n: Int): Int = rows.indices.filter { rows[it][0] == kind }[n]
     fun isPressed(row: Int) = "ff" in rows[row][2].take(10)
     fun changed(row: Int, column: Int, value: String) =
-        Frames(name, rows.mapIndexed { n, r -> if (n == row) r.mapIndexed { i, v -> if (i == column) value else v } else r })
-    fun without(row: Int) = Frames(name, rows.filterIndexed { n, _ -> n != row })
+        Frames(name, rows.mapIndexed { n, r -> if (n == row) r.mapIndexed { i, v -> if (i == column) value else v } else r }, files, onPage)
+    fun without(row: Int) = Frames(name, rows.filterIndexed { n, _ -> n != row }, files, onPage)
 
     /** What was put in, whoever asks for it. */
     private inner class Recorded : BattleInput {
@@ -76,13 +84,13 @@ internal class Frames private constructor(private val name: String, private val 
         val chance = Chance(1, 281)
         val fights = rows.filter { it[0] == "fight" }.map(::Seed).iterator()
         val battle = Battle(
-            Original.files, first.settings, chance, state = first.state, attacker = first.attacker,
+            files, first.settings, chance, state = first.state, attacker = first.attacker,
             clock = { fights.next().also { if (it.w != chance.w) throw Difference("w is ${chance.w}, but the original has ${it.w}") }.ticks },
         )
         lateinit var loop: BattleLoop
         lateinit var firstPage: ByteArray
-        val machine = Machine(Original.files) {
-            loop = BattleLoop(this, Original.files, battle, input)
+        val machine = Machine(files) {
+            loop = BattleLoop(this, files, battle, input)
             with(loop) {
                 begin(first.views.map { it.place }, first.views.map { it.sign }.takeIf { first.views.all { it.mode == View.Mode.ENDED } })
                 firstPage = page.pixels.copyOf()
@@ -99,7 +107,7 @@ internal class Frames private constructor(private val name: String, private val 
             repeat(MOST_STEPS) {
                 if (at == shown.size || machine.isOver) return@repeat
                 val flips = machine.flips
-                if (it == 1) differences(unpacked("frames/$name-first.idx.gz"), firstPage)?.let { return fail("the first page: $it") }
+                if (it == 1 && hasPictures) differences(unpacked("frames/$name-first.idx.gz"), firstPage)?.let { return fail("the first page: $it") }
                 for (sound in machine.step(emptyList())) {
                     if (at == shown.size) break
                     heard += sound
@@ -111,10 +119,11 @@ internal class Frames private constructor(private val name: String, private val 
                 if (machine.flips == flips || at == shown.size) return@repeat
                 pages += it
                 lights += machine.brightness
+                onPage(machine.page)
                 val theirs = shown[at++]
                 if (theirs[0] == ANYTHING) return@repeat
                 if (theirs[0] != "frame") return fail("a page, but the original has $theirs")
-                val wrong = Part.entries.filter { it.hash(machine.page) != theirs[3 + it.ordinal] }
+                val wrong = if (hasPictures) Part.entries.filter { it.hash(machine.page) != theirs[3 + it.ordinal] } else emptyList()
                 if (wrong.isNotEmpty()) {
                     java.io.File(System.getProperty("java.io.tmpdir"), "$name.idx").writeBytes(machine.page.pixels)
                     return fail("other pictures: ${wrong.joinToString { it.name }}")

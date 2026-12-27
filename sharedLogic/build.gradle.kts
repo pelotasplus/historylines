@@ -34,6 +34,7 @@ tasks.withType<Test>().configureEach {
         systemProperty(name, dir)
         inputs.files(dir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName(name)
     }
+    providers.systemProperty("historyline.pictures").orNull?.let { systemProperty("historyline.pictures", it) }
     testLogging {
         events("skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

@@ -17,8 +17,7 @@ import kotlin.test.assertEquals
 class BattlePainterTest {
     private val art = listOf(false, true).associateWith { lazy { BattleArt(Original.files, it) } }
 
-    private fun draw(memory: Memory, texts: List<Int?>, unitLine: Int?): Framebuffer {
-        val art = art.getValue(memory.isWinter).value
+    internal fun draw(memory: Memory, texts: List<Int?>, unitLine: Int?, art: BattleArt = this.art.getValue(memory.isWinter).value): Framebuffer {
         val page = Framebuffer().apply { show(art.screen) }
         val pen = Pen(page, art.font)
         val painter = BattlePainter(art, pen, memory.state, memory.marks)

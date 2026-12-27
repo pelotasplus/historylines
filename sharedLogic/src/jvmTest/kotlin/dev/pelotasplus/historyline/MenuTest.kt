@@ -2,6 +2,7 @@ package dev.pelotasplus.historyline
 
 import dev.pelotasplus.historyline.computer.Chance
 import dev.pelotasplus.historyline.data.Best
+import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.bestList
 import dev.pelotasplus.historyline.data.toBytes
 import dev.pelotasplus.historyline.flow.Chosen
@@ -22,14 +23,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The menu without the titles, driven by a player. */
-internal class MenuPlayer(saved: Map<String, ByteArray> = emptyMap()) {
-    val painter = MenuPainter(Original.files)
+internal class MenuPlayer(saved: Map<String, ByteArray> = emptyMap(), files: GameFiles = Original.files) {
+    val painter = MenuPainter(files)
     val menu = Menu(painter, MemoryStorage().apply { for ((name, file) in saved) write(name, file) {} }) { save, settings ->
-        loaded(Original.files, save, settings, Chance(1, 281))
+        loaded(files, save, settings, Chance(1, 281))
     }
     var chosen: Chosen? = null
     val sounds = mutableListOf<Sound>()
-    val machine = Machine(Original.files) { chosen = with(menu) { choose() } }
+    val machine = Machine(files) { chosen = with(menu) { choose() } }
 
     init {
         wait(100)
