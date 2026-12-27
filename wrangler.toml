@@ -1,0 +1,23 @@
+# Cloudflare config for the web (wasmJs) build.
+#
+# historylines.pelotasplus.dev is the Worker `historylines`, with static assets (Workers Assets).
+# Deploy with:
+#   npx wrangler deploy
+#
+# `name` MUST match the Worker, or a new one is created. Check with:
+#   npx wrangler deployments list --name historylines
+#
+# The password is the secret SITE_PASSWORD; without it nobody gets in. Set it with:
+#   npx wrangler secret put SITE_PASSWORD
+name = "historylines"
+main = "webApp/site/password.js"
+compatibility_date = "2026-12-27"
+routes = [{ pattern = "historylines.pelotasplus.dev", custom_domain = true }]
+
+[build]
+command = "./gradlew :webApp:wasmJsBrowserDistribution && rm -rf webApp/build/deploy && cp -R webApp/build/dist/wasmJs/productionExecutable webApp/build/deploy && cp -R game-data webApp/build/deploy/game-data"
+
+[assets]
+directory = "webApp/build/deploy"
+binding = "ASSETS"
+run_worker_first = true

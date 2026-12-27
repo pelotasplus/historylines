@@ -42,7 +42,7 @@ internal class BrowserSource(private val kept: () -> String? = { tryToRead(windo
             kept is Found.Game -> onFound(kept)
             else -> {
                 if (archive != null) BrowserFiles.clear()
-                if (window.location.hostname in LOCAL) findOnDevelopmentServer(onFound) else onFound(Found.Nothing)
+                findOnServer(onFound)
             }
         }
     }
@@ -74,8 +74,8 @@ internal class BrowserSource(private val kept: () -> String? = { tryToRead(windo
         reader.readAsArrayBuffer(files.getValue(name))
     }
 
-    /** It has the game in game-data/ (webpack.config.d); any other server answers that it does not. */
-    private fun findOnDevelopmentServer(onFound: (Found) -> Unit) = fetch("hl.exe") { program ->
+    /** It has the game in game-data/ when the server offers it; any other server answers that it does not. */
+    private fun findOnServer(onFound: (Found) -> Unit) = fetch("hl.exe") { program ->
         // Some servers answer a missing file with their start page.
         val isThere = program != null && program.size > 2 && program[0] == 'M'.code.toByte() && program[1] == 'Z'.code.toByte()
         if (isThere) collect(GameFiles.fileNames, onFound, ::fetch) else onFound(Found.Nothing)
@@ -111,9 +111,6 @@ internal class BrowserSource(private val kept: () -> String? = { tryToRead(windo
         Found.Problem(e.message.orEmpty())
     }
 
-    private companion object {
-        val LOCAL = listOf("localhost", "127.0.0.1")
-    }
 }
 
 /** "chosen folder/sub folder/file". */

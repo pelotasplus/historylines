@@ -169,7 +169,7 @@ files into its folder `MAP`, or take them from there.
 | Platform | Status |
 |----------|--------|
 | Desktop (JVM) | Complete; tried on macOS only |
-| Web (Wasm) | Complete, not published; tried in Chrome. Needs a browser with WebAssembly GC, else the page stays black |
+| Web (Wasm) | Complete, published behind a password; tried in Chrome. Needs a browser with WebAssembly GC, else the page stays black |
 
 ## Getting the game data
 
@@ -212,7 +212,11 @@ Privacy & Security in the settings. `desktopApp/icons/make.sh` makes the icons f
 
 ### Publishing the web build
 
-Nothing is published yet; for the English texts see [Legal](#legal). The release is the folder `webApp/build/dist/wasmJs/productionExecutable`; put all its files
+`npx wrangler deploy` builds the release and puts it on Cloudflare under historylines.pelotasplus.dev, as `wrangler.toml`
+says. `webApp/site/password.js` lets nobody in without the password, which is the secret `SITE_PASSWORD`; the user name
+does not matter. Run `check.sh` before. For the English texts see [Legal](#legal).
+
+For another server, the release is the folder `webApp/build/dist/wasmJs/productionExecutable`; put all its files
 into any folder of a web server, for all addresses in them are relative. The server must
 
 - send `.wasm` files as `application/wasm`
@@ -269,4 +273,4 @@ the tests; see [Getting the game data](#getting-the-game-data).
 any of them.
 
 The English texts are a translation of the game's own. The rights to them have to be settled before a build that
-holds them is published.
+holds them is open to everyone.
