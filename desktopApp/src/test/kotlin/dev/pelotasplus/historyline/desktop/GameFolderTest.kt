@@ -3,6 +3,7 @@ package dev.pelotasplus.historyline.desktop
 import androidx.compose.ui.geometry.Size
 import dev.pelotasplus.historyline.audio.SoundOrder
 import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.data.Language
 import dev.pelotasplus.historyline.flow.MemoryStorage
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
@@ -28,10 +29,12 @@ class GameFolderTest {
     private val nowhere get() = File(temporary.root, "nowhere")
     private val settings get() = File(temporary.root, "settings/game-folder.txt")
 
+    private val language get() = File(temporary.root, "settings/language.txt")
+
     private fun shipped() = File(System.getProperty("historyline.game.dir")).also { assumeTrue("no $it", it.isDirectory) }
 
     private fun source(argument: String? = null, default: File = nowhere, ask: () -> File? = { null }) =
-        DesktopSource(argument, default, settings, MemoryStorage(), ask) { work, done -> done(work()) }
+        DesktopSource(argument, default, settings, language, MemoryStorage(), ask) { work, done -> done(work()) }
 
     private fun GameSource.found(): Found = found(::find)
     private fun found(search: ((Found) -> Unit) -> Unit): Found {
@@ -156,6 +159,29 @@ class GameFolderTest {
         val start = Start(source).apply { begin(); forget() }
         assertEquals(1, source.forgotten)
         assertNull(assertIs<Start.Page.Ask>(start.page).problem)
+    }
+
+    @Test
+    fun theLanguageIsKept() {
+        assertEquals(Language.GERMAN, source().language)
+        source().language = Language.ENGLISH
+        assertEquals(Language.ENGLISH, source().language)
+        assertEquals(Language.ENGLISH, Start(source()).language)
+        source().language = Language.GERMAN
+        assertEquals(Language.GERMAN, source().language)
+        for (text in listOf("", "french", "\u0000")) {
+            language.writeText(text)
+            assertEquals(Language.GERMAN, source().language)
+        }
+    }
+
+    @Test
+    fun aLanguageThatCannotBeKeptIsNoError() {
+        temporary.newFile("settings")
+        val start = Start(source())
+        start.language = Language.ENGLISH
+        assertEquals(Language.ENGLISH, start.language)
+        assertEquals(Language.GERMAN, source().language)
     }
 
     @Test

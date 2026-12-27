@@ -34,8 +34,12 @@ fun App(start: Start, keyboard: Keyboard = Keyboard(LocalWindowInfo.current.isWi
                 Start.Page.Looking -> Message("Reading the game's files...")
                 is Start.Page.Ask -> Ask(page.problem, start::choose)
                 is Start.Page.Ready -> Ready(start)
-                is Start.Page.Playing -> GameScreen(page, keyboard, start::leave)
+                is Start.Page.Playing -> GameScreen(page, keyboard.copy(isHere = keyboard.isHere && !start.isMenuOpen), start::leave)
             }
+            DebugMenu(
+                start.isMenuOpen, { start.isMenuOpen = it }, start.language, { start.language = it },
+                isOverGame = start.page is Start.Page.Playing,
+            )
         }
     }
 }

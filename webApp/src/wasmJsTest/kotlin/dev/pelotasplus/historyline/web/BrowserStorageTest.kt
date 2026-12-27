@@ -2,6 +2,7 @@
 
 package dev.pelotasplus.historyline.web
 
+import dev.pelotasplus.historyline.data.Language
 import org.w3c.files.Blob
 import kotlin.js.Promise
 import kotlin.test.Test
@@ -62,6 +63,26 @@ class BrowserStorageTest {
     }
 
     @Test
+    fun theLanguageIsKept() {
+        BrowserSource().language = Language.ENGLISH
+        assertEquals(Language.ENGLISH, BrowserSource().language)
+        BrowserSource().language = Language.GERMAN
+        assertEquals(Language.GERMAN, BrowserSource().language)
+    }
+
+    @Test
+    fun anUnknownLanguageIsGerman() {
+        for (kept in listOf(null, "", "french")) assertEquals(Language.GERMAN, BrowserSource(kept = { kept }).language)
+    }
+
+    /** As in a browser that keeps nothing. */
+    @Test
+    fun aRefusedLanguageIsNoError() {
+        assertEquals(false, tryToKeep("english", refusing()))
+        assertNull(tryToRead(refusing()))
+    }
+
+    @Test
     fun theNamesAreInOrder() {
         val storage = BrowserStorage { _, _, onDone -> onDone(true) }
         for (name in listOf("05.DAT", "00.hi", "01.DAT")) storage.write(name, byteArrayOf(1)) {}
@@ -91,3 +112,5 @@ class BrowserStorageTest {
 }
 
 private fun blob(size: Int): Blob = js("new Blob([new Uint8Array(size)])")
+
+private fun refusing(): JsAny = js("({ get localStorage() { throw new Error('refused'); } })")

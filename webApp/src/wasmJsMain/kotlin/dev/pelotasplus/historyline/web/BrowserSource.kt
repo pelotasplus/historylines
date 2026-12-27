@@ -4,6 +4,8 @@ package dev.pelotasplus.historyline.web
 
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.data.Language
+import dev.pelotasplus.historyline.data.languageOf
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
 import kotlinx.browser.document
@@ -18,13 +20,19 @@ import org.w3c.xhr.XMLHttpRequest
 import org.w3c.xhr.XMLHttpRequestResponseType
 
 /** The folder is read in the browser and sent nowhere. */
-internal class BrowserSource : GameSource {
+internal class BrowserSource(private val kept: () -> String? = { tryToRead(window) }) : GameSource {
     override val forget = BrowserFiles::clear
     override val storage = BrowserStorage()
     override val saves = BrowserSaves(storage)
 
     /** Browsers allow no sound before the player's first click. */
     override val waitsForPlayer = true
+
+    override var language: Language
+        get() = languageOf(kept())
+        set(value) {
+            tryToKeep(value.name.lowercase(), window)
+        }
 
     override fun find(onFound: (Found) -> Unit) = storage.open { findGame(onFound) }
 
@@ -110,3 +118,9 @@ internal class BrowserSource : GameSource {
 
 /** "chosen folder/sub folder/file". */
 private fun pathOf(file: File): String = js("file.webkitRelativePath")
+
+/** Browsers can refuse, for example in a private window. */
+internal fun tryToRead(window: JsAny): String? = js("{ try { return window.localStorage.getItem('historyline.language'); } catch (e) { return null; } }")
+
+internal fun tryToKeep(language: String, window: JsAny): Boolean =
+    js("{ try { window.localStorage.setItem('historyline.language', language); return true; } catch (e) { return false; } }")

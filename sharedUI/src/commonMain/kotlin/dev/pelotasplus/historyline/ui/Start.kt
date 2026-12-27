@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import dev.pelotasplus.historyline.audio.SoundBoard
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.data.Language
+import dev.pelotasplus.historyline.data.Speech
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
 import dev.pelotasplus.historyline.flow.launcher
@@ -45,6 +47,20 @@ class Start(
 
     var refused: List<String> by mutableStateOf(emptyList())
         private set
+
+    var isMenuOpen: Boolean by mutableStateOf(false)
+
+    private val speech = Speech(source.language)
+    private var spoken: Language by mutableStateOf(speech.language)
+
+    /** A game that is running speaks it at once. */
+    var language: Language
+        get() = spoken
+        set(value) {
+            spoken = value
+            speech.language = value
+            source.language = value
+        }
 
     val canForget: Boolean get() = source.forget != null
     private var hasBegun = false
@@ -97,7 +113,7 @@ class Start(
     }
 
     private fun playing(files: GameFiles): Page = try {
-        Page.Playing(files, launcher(files, ::biosClock, source.storage), makeSpeaker())
+        Page.Playing(files, launcher(files.speaking(speech), ::biosClock, source.storage), makeSpeaker())
     } catch (e: ImportException) {
         Page.Ask(e.message)
     }

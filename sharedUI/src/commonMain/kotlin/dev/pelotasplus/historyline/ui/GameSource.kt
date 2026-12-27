@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline.ui
 
 import dev.pelotasplus.historyline.data.GameFiles
+import dev.pelotasplus.historyline.data.Language
 import dev.pelotasplus.historyline.flow.Storage
 
 sealed interface Found {
@@ -28,6 +29,9 @@ interface GameSource {
 
     /** Null where the player reaches them without the game's help. */
     val saves: Saves?
+
+    /** As the player left it; German at first. */
+    var language: Language
 }
 
 /** Saved games and lists of the best, to be exchanged with the DOS game. */

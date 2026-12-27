@@ -1,5 +1,6 @@
 package dev.pelotasplus.historyline.ui
 
+import dev.pelotasplus.historyline.data.Language
 import dev.pelotasplus.historyline.flow.MemoryStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +27,7 @@ class StartTest {
         override val waitsForPlayer = false
         override val storage = MemoryStorage()
         override val saves: Kept? = null
+        override var language = Language.GERMAN
     }
 
     private class Kept(override var names: List<String>, private val refused: List<String>) : Saves {
@@ -89,6 +91,15 @@ class StartTest {
         start.takeIn()
         assertEquals(listOf("00.HI", "05.DAT", "07.DAT"), start.kept)
         assertEquals(listOf("10.DAT"), start.refused)
+    }
+
+    @Test
+    fun theLanguageIsThatOfTheSourceAndGoesBackToIt() {
+        val source = Prepared(Found.Nothing).apply { language = Language.ENGLISH }
+        val start = Start(source)
+        assertEquals(Language.ENGLISH, start.language)
+        start.language = Language.GERMAN
+        assertEquals(Language.GERMAN to Language.GERMAN, start.language to source.language)
     }
 
     @Test

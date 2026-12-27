@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -41,6 +42,12 @@ private class Inputs {
     private var isLeftDown = false
     private var isRightDown = false
 
+    /** Nothing was heard of the mouse since the game got the keyboard. */
+    private var isBack = false
+
+    /** Where the mouse was then, perhaps at "Close": no movement until it leaves. */
+    private var resting: Pair<Int, Int>? = null
+
     fun key(event: KeyEvent) {
         when (val input = inputOf(event)) {
             // A held key comes again and again; the game repeats it itself.
@@ -54,9 +61,14 @@ private class Inputs {
     fun pointer(event: PointerEvent, size: IntSize) {
         val change = event.changes.first()
         val pixel = CanvasMapping.pixelAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat())
+        if (isBack) resting = pixel
+        isBack = false
         // The game moves its pointer, too, and a click without a movement is where the game's is.
-        if (pixel != at) add(Input.Pointer(pixel.first, pixel.second))
-        at = pixel
+        if (pixel != resting || event.type == PointerEventType.Press) {
+            resting = null
+            if (pixel != at) add(Input.Pointer(pixel.first, pixel.second))
+            at = pixel
+        }
         val isLeft = if (change.type == PointerType.Mouse) event.buttons.isPrimaryPressed else change.pressed
         if (isLeft != isLeftDown) add(Input.Button(isRight = false, isLeft))
         isLeftDown = isLeft
@@ -71,6 +83,7 @@ private class Inputs {
 
     fun listen(isListening: Boolean) {
         this.isListening = isListening
+        isBack = isListening
         letGo()
     }
 
@@ -97,7 +110,8 @@ internal fun GameScreen(game: Start.Page.Playing, keyboard: Keyboard, onOver: ()
     val inputs = remember(machine) { Inputs() }
     val focus = remember { FocusRequester() }
     var steps by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val hasKeyboard by rememberUpdatedState(keyboard.isHere)
+    LaunchedEffect(keyboard.isHere) { if (keyboard.isHere) focus.requestFocus() }
     DisposableEffect(game) { onDispose { game.speaker.isOn = false } }
     LaunchedEffect(machine, keyboard) {
         inputs.listen(keyboard.isHere)
@@ -119,20 +133,21 @@ internal fun GameScreen(game: Start.Page.Playing, keyboard: Keyboard, onOver: ()
         machine,
         { steps },
         Modifier.fillMaxSize()
-            .pointerHoverIcon(hiddenPointer)
+            .pointerHoverIcon(if (keyboard.isHere) hiddenPointer else PointerIcon.Default)
             .pointerInput(machine) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press) focus.requestFocus()
+                        if (event.type == PointerEventType.Press && hasKeyboard) focus.requestFocus()
                         inputs.pointer(event, size)
                     }
                 }
             }
             .onKeyEvent {
+                if (!hasKeyboard) return@onKeyEvent false
                 inputs.key(it)
                 it.isKeptFromBrowser()
             }
-            .focusRequester(focus).focusable(),
+            .focusRequester(focus).focusable(enabled = keyboard.isHere),
     )
 }

@@ -2,6 +2,8 @@ package dev.pelotasplus.historyline.desktop
 
 import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
+import dev.pelotasplus.historyline.data.Language
+import dev.pelotasplus.historyline.data.languageOf
 import dev.pelotasplus.historyline.flow.Storage
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
@@ -40,12 +42,13 @@ internal fun inBackground(work: () -> Found, done: (Found) -> Unit) {
 
 /**
  * The folder is [argument] if it is given, else [default] if the game is there, else the one that
- * the player chose before, whose path is in the file [settings]. [ask] gives null when the player cancels.
+ * the player chose before, whose path is in the file [settings]. [languageFile] has the language in small letters. [ask] gives null when the player cancels.
  */
 internal class DesktopSource(
     private val argument: String?,
     private val default: File,
     private val settings: File,
+    private val languageFile: File,
     override val storage: Storage,
     private val ask: () -> File?,
     private val run: (work: () -> Found, done: (Found) -> Unit) -> Unit = ::inBackground,
@@ -53,6 +56,12 @@ internal class DesktopSource(
     override val forget = null
     override val waitsForPlayer = false
     override val saves = null
+
+    override var language: Language
+        get() = languageOf(try { languageFile.takeIf { it.isFile }?.readText() } catch (_: IOException) { null })
+        set(value) {
+            keep(value.name.lowercase(), languageFile, "The language will be German again")
+        }
 
     override fun find(onFound: (Found) -> Unit) = run({
         when {
@@ -84,12 +93,14 @@ internal class DesktopSource(
         null
     }
 
-    private fun remember(folder: File) {
+    private fun remember(folder: File) = keep(folder.path, settings, "The folder will be asked for again")
+
+    private fun keep(text: String, file: File, otherwise: String) {
         try {
-            settings.parentFile.mkdirs()
-            settings.writeText(folder.path)
+            file.absoluteFile.parentFile.mkdirs()
+            file.writeText(text)
         } catch (e: IOException) {
-            System.err.println("The folder will be asked for again: ${e.message}")
+            System.err.println("$otherwise: ${e.message}")
         }
     }
 }
