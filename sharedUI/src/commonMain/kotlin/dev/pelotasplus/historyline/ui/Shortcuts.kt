@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-private val SHORTCUTS = listOf(
+internal val SHORTCUTS = listOf(
     "Menu" to listOf(
         "Up, Down" to "Choose; player 2: D or F, C",
         "Space, Enter" to "Fire; player 2: Ctrl, Alt",
@@ -48,6 +48,15 @@ private val SHORTCUTS = listOf(
         "F7, F8" to "Mouse on or off, its speed",
         "F9" to "Fights: all steps, every second, none",
         "Esc, then Y" to "Back to the menu",
+    ),
+    "Mouse: point and click" to listOf(
+        "Click a unit" to "Show where it can go, or what it can hit",
+        "Click a marked hex" to "Attack, or show the way; again: go",
+        "Click a building" to "Enter; click a unit in it, or a free place",
+        "Click twice" to "Build a unit of the list",
+        "Right click" to "More signs around the hex; back; give up",
+        "Edge of the map" to "Scroll",
+        "Phases have ended" to "Click: go on; right click: take it back",
     ),
     "Intro and newspapers" to listOf(
         "Esc" to "Skip",

@@ -24,9 +24,24 @@ class StartTest {
 
         override val storage = MemoryStorage()
         override var language = Language.GERMAN
+        override var isPointing = false
     }
 
     private fun Start.problem() = assertIs<Start.Page.Ask>(page).problem
+
+    @Test
+    fun theMouseIsKept() {
+        val source = Prepared(Found.Nothing)
+        assertEquals(false, Start(source).isPointing)
+        Start(source).isPointing = true
+        assertEquals(true, source.isPointing)
+        assertEquals(true, Start(source).isPointing)
+    }
+
+    @Test
+    fun theShortcutsTellOfTheMouse() {
+        assertEquals(1, SHORTCUTS.count { (title, _) -> title == "Mouse: point and click" })
+    }
 
     @Test
     fun looksUntilTheSourceAnswers() {

@@ -10,6 +10,7 @@ import dev.pelotasplus.historyline.data.Language
 import dev.pelotasplus.historyline.data.Speech
 import dev.pelotasplus.historyline.flow.Input
 import dev.pelotasplus.historyline.flow.Machine
+import dev.pelotasplus.historyline.flow.MouseStyle
 import dev.pelotasplus.historyline.flow.launcher
 import kotlin.time.Clock
 
@@ -54,6 +55,18 @@ class Start(
             source.language = value
         }
 
+    private val mouse = MouseStyle(source.isPointing)
+    private var points: Boolean by mutableStateOf(mouse.isPointing)
+
+    /** A battle that is running follows at once. */
+    var isPointing: Boolean
+        get() = points
+        set(value) {
+            points = value
+            mouse.isPointing = value
+            source.isPointing = value
+        }
+
     private var hasBegun = false
 
     /** Only the first call counts: a platform may have to build its screen again. */
@@ -78,7 +91,7 @@ class Start(
     }
 
     private fun playing(files: GameFiles): Page = try {
-        Page.Playing(files, launcher(files.speaking(speech), ::biosClock, source.storage), makeSpeaker())
+        Page.Playing(files, launcher(files.speaking(speech), ::biosClock, source.storage, mouse), makeSpeaker())
     } catch (e: ImportException) {
         Page.Ask(e.message)
     }

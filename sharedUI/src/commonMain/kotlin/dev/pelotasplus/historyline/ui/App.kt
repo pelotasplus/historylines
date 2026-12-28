@@ -34,6 +34,7 @@ fun App(start: Start, keyboard: Keyboard = Keyboard(LocalWindowInfo.current.isWi
             }
             DebugMenu(
                 start.isMenuOpen, { start.isMenuOpen = it }, start.language, { start.language = it },
+                start.isPointing, { start.isPointing = it },
                 isOverGame = start.page is Start.Page.Playing,
             )
         }

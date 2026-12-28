@@ -5,8 +5,10 @@ import dev.pelotasplus.historyline.data.ImportException
 import dev.pelotasplus.historyline.data.Language
 import dev.pelotasplus.historyline.data.languageOf
 import dev.pelotasplus.historyline.flow.Storage
+import dev.pelotasplus.historyline.ui.CLICK
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
+import dev.pelotasplus.historyline.ui.ORIGINAL
 import java.io.File
 import java.io.IOException
 import javax.swing.SwingUtilities
@@ -42,22 +44,31 @@ internal fun inBackground(work: () -> Found, done: (Found) -> Unit) {
 
 /**
  * The folder is [argument] if it is given, else [default] if the game is there, else the one that
- * the player chose before, whose path is in the file [settings]. [languageFile] has the language in small letters. [ask] gives null when the player cancels.
+ * the player chose before, whose path is in the file [settings]. [languageFile] has the language in small letters, [mouseFile] "click" or "original". [ask] gives null when the player cancels.
  */
 internal class DesktopSource(
     private val argument: String?,
     private val default: File,
     private val settings: File,
     private val languageFile: File,
+    private val mouseFile: File,
     override val storage: Storage,
     private val ask: () -> File?,
     private val run: (work: () -> Found, done: (Found) -> Unit) -> Unit = ::inBackground,
 ) : GameSource {
     override var language: Language
-        get() = languageOf(try { languageFile.takeIf { it.isFile }?.readText() } catch (_: IOException) { null })
+        get() = languageOf(kept(languageFile))
         set(value) {
             keep(value.name.lowercase(), languageFile, "The language will be German again")
         }
+
+    override var isPointing: Boolean
+        get() = kept(mouseFile)?.trim() == CLICK
+        set(value) {
+            keep(if (value) CLICK else ORIGINAL, mouseFile, "The mouse will be as in 1992 again")
+        }
+
+    private fun kept(file: File): String? = try { file.takeIf { it.isFile }?.readText() } catch (_: IOException) { null }
 
     override fun find(onFound: (Found) -> Unit) = run({
         when {

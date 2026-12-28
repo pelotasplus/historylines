@@ -61,8 +61,10 @@ abstract class InTheApp {
         override fun close() { isClosed = true }
     }
 
-    internal fun start(onLeave: (() -> Unit)? = { hasLeft++ }, storage: Storage = MemoryStorage(), language: File = File.createTempFile("language", null).apply { deleteOnExit() }): Start {
-        val source = DesktopSource(folder.path, folder, File("unused"), language, storage, { null }) { work, done -> done(work()) }
+    private fun empty(name: String) = File.createTempFile(name, null).apply { deleteOnExit() }
+
+    internal fun start(onLeave: (() -> Unit)? = { hasLeft++ }, storage: Storage = MemoryStorage(), language: File = empty("language"), mouse: File = empty("mouse")): Start {
+        val source = DesktopSource(folder.path, folder, File("unused"), language, mouse, storage, { null }) { work, done -> done(work()) }
         return Start(source, onLeave) { Remembering().also { speakers += it } }
     }
 

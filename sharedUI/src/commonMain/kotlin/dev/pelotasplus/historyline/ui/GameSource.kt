@@ -10,6 +10,10 @@ sealed interface Found {
     class Game(val files: GameFiles) : Found
 }
 
+/** The words that a platform keeps for [GameSource.isPointing]. */
+const val CLICK = "click"
+const val ORIGINAL = "original"
+
 /** Where a platform gets the player's files. It calls back on the UI thread. */
 interface GameSource {
     /** Without asking the player. */
@@ -23,4 +27,7 @@ interface GameSource {
 
     /** As the player left it; German at first. */
     var language: Language
+
+    /** Whether clicks in a battle go to the hexes, see MouseStyle; false at first. */
+    var isPointing: Boolean
 }

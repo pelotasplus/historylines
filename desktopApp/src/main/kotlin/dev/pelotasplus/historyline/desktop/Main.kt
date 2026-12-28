@@ -19,7 +19,7 @@ fun main(args: Array<String>) {
     // In the menu of macOS, else "MainKt" when Gradle starts it. Before anything of AWT.
     System.setProperty("apple.awt.application.name", TITLE)
     val own = File(System.getProperty("user.home"), ".historyline")
-    val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, File(own, "game-folder.txt"), File(own, "language.txt"), DesktopStorage(own), ::askForFolder)
+    val source = DesktopSource(dataDirArg(args), File("game-data").absoluteFile, File(own, "game-folder.txt"), File(own, "language.txt"), File(own, "mouse.txt"), DesktopStorage(own), ::askForFolder)
     application {
         val icon = remember { windowIcon() }
         val start = remember { Start(source, ::exitApplication) }

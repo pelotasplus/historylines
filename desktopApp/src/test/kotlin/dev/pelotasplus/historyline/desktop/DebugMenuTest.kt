@@ -62,7 +62,7 @@ class DebugMenuTest : InTheApp() {
     @Test
     fun theButtonOpensAndClosesThePanelOnTheStartPage() {
         val own = Files.createTempDirectory("historyline").toFile()
-        val missing = DesktopSource(null, File(folder, "nowhere"), File(own, "settings"), File(own, "language.txt"), MemoryStorage(), { null }) {
+        val missing = DesktopSource(null, File(folder, "nowhere"), File(own, "settings"), File(own, "language.txt"), File(own, "mouse.txt"), MemoryStorage(), { null }) {
             work, done -> done(work())
         }
         app(start = Start(missing, makeSpeaker = { Remembering().also { speakers += it } })) {
@@ -163,7 +163,7 @@ class DebugMenuTest : InTheApp() {
     fun tabStaysInThePanel() = app {
         toTheMenu()
         open()
-        repeat(3) { press(Key.Tab) }
+        repeat(4) { press(Key.Tab) }
         press(Key.Enter, '\r')
         assertFalse(it.isMenuOpen)
     }
@@ -236,6 +236,33 @@ class DebugMenuTest : InTheApp() {
     }
 
     @Test
+    fun theMouseButtonSwitches() {
+        val file = File(Files.createTempDirectory("historyline").toFile(), "own/mouse.txt")
+        app(start = start(mouse = file)) {
+            toTheMenu()
+            press(Key.Spacebar)
+            press(Key.Spacebar)
+            wait(8.0)
+            fun ring(): Boolean {
+                click(80, 90)
+                wait(1.0)
+                val before = it.picture()
+                click(80, 90, PointerButton.Secondary)
+                return it.picture() != before
+            }
+            assertFalse(it.isPointing)
+            assertFalse(ring())
+            open()
+            press(MOUSE)
+            assertTrue(it.isPointing)
+            shut()
+            assertTrue(ring())
+        }
+        app(start = start(mouse = file)) { assertTrue(it.isPointing) }
+        file.parentFile.parentFile.deleteRecursively()
+    }
+
+    @Test
     fun theShortcutsAreShownAndHidden() = app {
         toTheMenu()
         open()
@@ -291,8 +318,9 @@ class DebugMenuTest : InTheApp() {
         val BUTTON = Offset(920f, 22f)
         val CLOSE = Offset(862f, 36f)
         val LANGUAGE = Offset(862f, 80f)
-        val SHORTCUTS = Offset(862f, 124f)
-        val IN_THE_SHORTCUTS = Offset(558f, 160f)
+        val MOUSE = Offset(862f, 124f)
+        val SHORTCUTS = Offset(862f, 168f)
+        val IN_THE_SHORTCUTS = Offset(558f, 204f)
         const val PANEL_LEFT = 776f
     }
 }

@@ -6,8 +6,10 @@ import dev.pelotasplus.historyline.data.GameFiles
 import dev.pelotasplus.historyline.data.ImportException
 import dev.pelotasplus.historyline.data.Language
 import dev.pelotasplus.historyline.data.languageOf
+import dev.pelotasplus.historyline.ui.CLICK
 import dev.pelotasplus.historyline.ui.Found
 import dev.pelotasplus.historyline.ui.GameSource
+import dev.pelotasplus.historyline.ui.ORIGINAL
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
@@ -20,13 +22,19 @@ import org.w3c.xhr.XMLHttpRequest
 import org.w3c.xhr.XMLHttpRequestResponseType
 
 /** The folder is read in the browser and sent nowhere. */
-internal class BrowserSource(private val kept: () -> String? = { tryToRead(window) }) : GameSource {
+internal class BrowserSource(private val kept: (key: String) -> String? = { tryToRead(window, it) }) : GameSource {
     override val storage = BrowserStorage()
 
     override var language: Language
-        get() = languageOf(kept())
+        get() = languageOf(kept(LANGUAGE))
         set(value) {
             tryToKeep(value.name.lowercase(), window)
+        }
+
+    override var isPointing: Boolean
+        get() = kept(MOUSE) == CLICK
+        set(value) {
+            tryToKeep(if (value) CLICK else ORIGINAL, window, MOUSE)
         }
 
     override fun find(onFound: (Found) -> Unit) = storage.open { findGame(onFound) }
@@ -111,8 +119,15 @@ internal class BrowserSource(private val kept: () -> String? = { tryToRead(windo
 /** "chosen folder/sub folder/file". */
 private fun pathOf(file: File): String = js("file.webkitRelativePath")
 
-/** Browsers can refuse, for example in a private window. */
-internal fun tryToRead(window: JsAny): String? = js("{ try { return window.localStorage.getItem('historyline.language'); } catch (e) { return null; } }")
+private const val LANGUAGE = "historyline.language"
+private const val MOUSE = "historyline.mouse"
 
-internal fun tryToKeep(language: String, window: JsAny): Boolean =
-    js("{ try { window.localStorage.setItem('historyline.language', language); return true; } catch (e) { return false; } }")
+/** Browsers can refuse, for example in a private window. */
+internal fun tryToRead(window: JsAny, key: String = LANGUAGE): String? = readItem(window, key)
+
+internal fun tryToKeep(value: String, window: JsAny, key: String = LANGUAGE): Boolean = keepItem(window, key, value)
+
+private fun readItem(window: JsAny, key: String): String? = js("{ try { return window.localStorage.getItem(key); } catch (e) { return null; } }")
+
+private fun keepItem(window: JsAny, key: String, value: String): Boolean =
+    js("{ try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; } }")

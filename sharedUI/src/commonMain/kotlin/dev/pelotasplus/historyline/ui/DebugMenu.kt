@@ -36,10 +36,11 @@ import dev.pelotasplus.historyline.data.Language
 /** Always on top. No popup: in a Wasm build its items get no clicks. */
 @Composable
 internal fun DebugMenu(
-    isOpen: Boolean, onOpen: (Boolean) -> Unit, language: Language, onLanguage: (Language) -> Unit, isOverGame: Boolean,
+    isOpen: Boolean, onOpen: (Boolean) -> Unit, language: Language, onLanguage: (Language) -> Unit,
+    isPointing: Boolean, onPointing: (Boolean) -> Unit, isOverGame: Boolean,
 ) {
     Box(Modifier.fillMaxSize(), Alignment.TopEnd) {
-        if (isOpen) return@Box Panel({ onOpen(false) }, language, onLanguage)
+        if (isOpen) return@Box Panel({ onOpen(false) }, language, onLanguage, isPointing, onPointing)
         Button(
             { onOpen(true) },
             // Tab is a key of the game and must not lead here.
@@ -50,7 +51,9 @@ internal fun DebugMenu(
 }
 
 @Composable
-private fun Panel(onClose: () -> Unit, language: Language, onLanguage: (Language) -> Unit) {
+private fun Panel(
+    onClose: () -> Unit, language: Language, onLanguage: (Language) -> Unit, isPointing: Boolean, onPointing: (Boolean) -> Unit,
+) {
     val focus = remember { FocusRequester() }
     var hasShortcuts by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current
@@ -71,6 +74,7 @@ private fun Panel(onClose: () -> Unit, language: Language, onLanguage: (Language
             Language.GERMAN -> Line("Language: German", { onLanguage(Language.ENGLISH) })
             Language.ENGLISH -> Line("Language: English", { onLanguage(Language.GERMAN) })
         }
+        Line(if (isPointing) "Mouse: point and click" else "Mouse: as in 1992", { onPointing(!isPointing) })
         Line("Keyboard shortcuts", { hasShortcuts = !hasShortcuts })
         if (hasShortcuts) Shortcuts()
     }

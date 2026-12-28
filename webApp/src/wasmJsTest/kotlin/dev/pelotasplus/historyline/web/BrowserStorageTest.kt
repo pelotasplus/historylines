@@ -74,6 +74,16 @@ class BrowserStorageTest {
         for (kept in listOf(null, "", "french")) assertEquals(Language.GERMAN, BrowserSource(kept = { kept }).language)
     }
 
+    @Test
+    fun theMouseIsKept() {
+        for (isPointing in listOf(true, false)) {
+            BrowserSource().isPointing = isPointing
+            assertEquals(isPointing, BrowserSource().isPointing)
+            assertEquals(Language.GERMAN, BrowserSource().language)
+        }
+        for (kept in listOf(null, "", "touch")) assertEquals(false, BrowserSource(kept = { kept }).isPointing)
+    }
+
     /** As in a browser that keeps nothing. */
     @Test
     fun aRefusedLanguageIsNoError() {

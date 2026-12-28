@@ -31,10 +31,12 @@ class GameFolderTest {
 
     private val language get() = File(temporary.root, "settings/language.txt")
 
+    private val mouse get() = File(temporary.root, "settings/mouse.txt")
+
     private fun shipped() = File(System.getProperty("historyline.game.dir")).also { assumeTrue("no $it", it.isDirectory) }
 
     private fun source(argument: String? = null, default: File = nowhere, ask: () -> File? = { null }) =
-        DesktopSource(argument, default, settings, language, MemoryStorage(), ask) { work, done -> done(work()) }
+        DesktopSource(argument, default, settings, language, mouse, MemoryStorage(), ask) { work, done -> done(work()) }
 
     private fun GameSource.found(): Found = found(::find)
     private fun found(search: ((Found) -> Unit) -> Unit): Found {
@@ -48,6 +50,23 @@ class GameFolderTest {
     private fun remember(folder: File) {
         settings.parentFile.mkdirs()
         settings.writeText(folder.path)
+    }
+
+    @Test
+    fun theMouseIsKept() {
+        assertFalse(source().isPointing)
+        for (isPointing in listOf(true, false)) {
+            source().isPointing = isPointing
+            assertEquals(isPointing, source().isPointing)
+        }
+        for (word in listOf("", "touch")) {
+            mouse.writeText(word)
+            assertFalse(source().isPointing)
+        }
+        mouse.delete()
+        mouse.mkdirs()
+        source().isPointing = true
+        assertFalse(source().isPointing)
     }
 
     @Test
