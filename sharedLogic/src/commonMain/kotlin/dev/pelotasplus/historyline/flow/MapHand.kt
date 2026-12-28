@@ -4,7 +4,6 @@ import dev.pelotasplus.historyline.flow.View.Mode
 import dev.pelotasplus.historyline.flow.View.Sign
 import dev.pelotasplus.historyline.flow.View.Step
 import dev.pelotasplus.historyline.render.Marks.Kind
-import dev.pelotasplus.historyline.rules.BattleUnit
 import dev.pelotasplus.historyline.rules.Flag
 import dev.pelotasplus.historyline.rules.NO_UNIT
 import dev.pelotasplus.historyline.rules.Orders
@@ -21,9 +20,11 @@ internal class MapHand(private val desk: Desk) {
     private val painter = desk.painter
     private val orders = battle.orders
 
-    fun play(view: View, pad: Controls.Record, buttons: Buttons) {
+    /** [scrolls]: the window goes on as long as the cursor stands at its edge; a hand puts it there without meaning that. */
+    fun play(view: View, pad: Controls.Record, buttons: Buttons, scrolls: Boolean = true) {
         choose(view, pad, buttons.fire)
-        if (!buttons.fire) moveCursor(view, buttons)
+        if (buttons.fire) return
+        if (scrolls || buttons.isDirection) moveCursor(view, buttons) else painter.hexUnderCursor(view)
     }
 
     // ---- choosing
@@ -31,17 +32,14 @@ internal class MapHand(private val desk: Desk) {
     private fun choose(view: View, pad: Controls.Record, isFire: Boolean) {
         when (view.step) {
             Step.GOAL -> onFire(view, pad, isFire) {
-                if (chooseWay(view)) {
-                    view.step = Step.WAY
-                    view.hasLetGo = false
-                } else {
+                if (!chooseGoal(view)) {
                     desk.refuse()
                     view.step = Step.GOAL_REFUSED
                 }
             }
             Step.WAY -> onFire(view, pad, isFire) {
                 if (view.cell == view.way!!.cells.first()) {
-                    go(view)
+                    confirm(view)
                 } else {
                     desk.refuse()
                     pad.second = false
@@ -49,10 +47,7 @@ internal class MapHand(private val desk: Desk) {
                 }
             }
             Step.TARGET -> onFire(view, pad, isFire) {
-                if (attack(view)) {
-                    view.set(Mode.MAP, Step.FIRE_IS_DOWN)
-                    endTargets(view)
-                } else {
+                if (!chooseTarget(view)) {
                     view.step = Step.TARGET_REFUSED
                     pad.second = false
                     desk.refuse()
@@ -94,17 +89,28 @@ internal class MapHand(private val desk: Desk) {
             Step.GOAL_REFUSED -> view.step = Step.GOAL
             Step.TARGET_REFUSED -> view.step = Step.TARGET
             else -> {
-                markReach(view)
-                desk.window(view)
+                showReachAgain(view)
                 desk.effect(0)
                 view.hasLetGo = false
-                view.step = Step.GOAL
             }
         }
     }
 
-    private fun giveUp(view: View) {
-        desk.effect(1)
+    private fun showReachAgain(view: View) {
+        markReach(view)
+        desk.window(view)
+        view.step = Step.GOAL
+    }
+
+    /** From any step of a choice. */
+    fun cancel(view: View, isSilent: Boolean = false) {
+        if (view.step == Step.TARGET) view.step = Step.TARGET_REFUSED
+        view.hasLetGo = false
+        giveUp(view, isSilent)
+    }
+
+    private fun giveUp(view: View, isSilent: Boolean = false) {
+        if (!isSilent) desk.effect(1)
         if (view.step == Step.TARGET_REFUSED) {
             view.set(Mode.MAP, Step.FIRE_IS_DOWN)
             return endTargets(view)
@@ -116,6 +122,20 @@ internal class MapHand(private val desk: Desk) {
     }
 
     private fun markReach(view: View) = view.reach!!.cells.forEach { marks.set(it, Kind.REACH, view.side) }
+
+    /** The hex of the cursor. If it is refused, the unit stays chosen. */
+    fun chooseGoal(view: View): Boolean = chooseWay(view).also {
+        if (it) {
+            view.step = Step.WAY
+            view.hasLetGo = false
+        }
+    }
+
+    /** Instead of the goal whose way is shown. */
+    fun chooseAnotherGoal(view: View): Boolean {
+        showReachAgain(view)
+        return chooseGoal(view)
+    }
 
     private fun chooseWay(view: View): Boolean {
         val side = view.side
@@ -133,7 +153,7 @@ internal class MapHand(private val desk: Desk) {
         return true
     }
 
-    private fun go(view: View) {
+    fun confirm(view: View) {
         val covered = view.leaving?.holder?.unit ?: NO_UNIT
         desk.begin(orders.Walk(view.unit, view.way!!, view.side, covered))
         view.set(Mode.MAP, Step.FIRE_IS_DOWN)
@@ -155,6 +175,13 @@ internal class MapHand(private val desk: Desk) {
         cells.forEach { desk.hex(view.side, it) }
     }
 
+    fun chooseTarget(view: View): Boolean = attack(view).also {
+        if (it) {
+            view.set(Mode.MAP, Step.FIRE_IS_DOWN)
+            endTargets(view)
+        }
+    }
+
     private fun attack(view: View): Boolean {
         val answer = orders.attack(view.unit, view.cell, view.side)
         if (answer.isDone) {
@@ -172,6 +199,23 @@ internal class MapHand(private val desk: Desk) {
     }
 
     // ---- the cursor
+
+    fun point(view: View, column: Int, row: Int) {
+        painter.hexUnderCursor(view)
+        view.goTo(View.Place(view.corner, column, row), hexes)
+    }
+
+    /** By two hexes, [columns] and [rows] being -1, 0 or 1; false at the edge of the map. */
+    fun scroll(view: View, columns: Int, rows: Int): Boolean {
+        fun moved(from: Int, by: Int, last: Int) = if (by < 0 && from > 0) from - 2 else if (by > 0 && from / 2 < last / 2) from + 2 else from
+        val column = moved(hexes.column(view.corner), columns, View.lastColumn(hexes))
+        val row = moved(hexes.row(view.corner), rows, View.lastRow(hexes))
+        val corner = row * hexes.width + column
+        if (corner == view.corner) return false
+        view.goTo(View.Place(corner, view.column, view.row), hexes)
+        desk.window(view)
+        return true
+    }
 
     private fun moveCursor(view: View, buttons: Buttons) {
         var columns = 0
@@ -238,26 +282,31 @@ internal class MapHand(private val desk: Desk) {
 
     /** Fire is held while a sign is chosen; letting go does what the sign says. */
     fun signs(view: View, buttons: Buttons) {
-        val there = state.maps[view.side].unit(view.cell)
         if (view.step == Step.OPENING) {
-            view.allowed = allowed(view, state.units.getOrNull(there))
+            view.allowed = allowed(view)
             view.step = Step.FREE
         }
-        if (buttons.fire) return choose(view, buttons)
-        when (view.sign) {
+        if (buttons.fire) choose(view, buttons) else act(view, view.sign)
+    }
+
+    fun act(view: View, sign: Sign) {
+        view.sign = sign
+        val there = state.maps[view.side].unit(view.cell)
+        when (sign) {
             Sign.MOVE -> startMove(view, there)
             Sign.ATTACK -> startAttack(view, there)
             Sign.DETAILS -> view.set(Mode.DETAILS, Step.OPENING)
             Sign.OVERVIEW -> view.set(Mode.OVERVIEW, Step.OPENING, if (desk.overview.scale == 1) Sign.SMALL_WINDOW else Sign.WINDOW)
             // A transport may have driven on since the signs came up.
-            Sign.ENTER -> if (Sign.ENTER in allowed(view, state.units.getOrNull(there))) view.set(Mode.HOLDER, Step.OPENING) else view.set(Mode.MAP)
+            Sign.ENTER -> if (Sign.ENTER in allowed(view)) view.set(Mode.HOLDER, Step.OPENING) else view.set(Mode.MAP)
             Sign.END -> view.set(Mode.ENDED, sign = Sign.END)
             else -> view.set(Mode.MAP)
         }
     }
 
-    private fun allowed(view: View, unit: BattleUnit?): Set<Sign> = buildSet {
+    fun allowed(view: View): Set<Sign> = buildSet {
         val side = view.side
+        val unit = state.units.getOrNull(state.maps[side].unit(view.cell))
         add(Sign.DETAILS)
         add(Sign.OVERVIEW)
         if (desk.walk == null) add(Sign.END)

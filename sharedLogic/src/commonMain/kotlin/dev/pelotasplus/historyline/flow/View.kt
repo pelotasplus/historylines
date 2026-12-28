@@ -69,6 +69,7 @@ internal class View(val side: Int) {
     /** Since the last choice. */
     var hasLetGo = false
 
+    val isChoosing get() = mode == Mode.MAP && step >= Step.GOAL && step <= Step.TARGET_REFUSED
     val left get() = side * HALF
     val place get() = Place(corner, column, row)
 

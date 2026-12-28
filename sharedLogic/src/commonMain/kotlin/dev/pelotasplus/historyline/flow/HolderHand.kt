@@ -65,9 +65,16 @@ internal class HolderHand(private val desk: Desk) {
         isStale[view.side] = false
     }
 
+    fun point(view: View, slot: Int) {
+        if (slot == view.slot) return
+        view.slot = slot
+        view.point(slot)
+        isStale[view.side] = true
+    }
+
     private fun direction(buttons: Buttons) = if (buttons.up || buttons.left) -1 else if (buttons.down || buttons.right) 1 else 0
 
-    private fun allowed(view: View): Set<Sign> = buildSet {
+    fun allowed(view: View): Set<Sign> = buildSet {
         val side = view.side
         val holder = view.holder!!
         val index = holder.inside[side][view.slot]
@@ -97,7 +104,12 @@ internal class HolderHand(private val desk: Desk) {
             }
             return
         }
-        when (view.sign) {
+        act(view, view.sign, pad)
+    }
+
+    fun act(view: View, sign: Sign, pad: Controls.Record) {
+        view.sign = sign
+        when (sign) {
             Sign.MOVE -> takeOut(view)
             Sign.REPAIR -> repair(view)
             Sign.BUILD -> openList(view)
@@ -189,17 +201,37 @@ internal class HolderHand(private val desk: Desk) {
             return desk.holders.list(view, builds)
         }
         when (view.sign) {
-            Sign.BUILD -> {
-                orders.build(builds[view.scroll + view.listSlot], state.factories.indexOf(view.holder), view.side, view.slot)?.let(battle.memories::forget)
-                builds = orders.buildList(view.side)
-                desk.effect(0)
-            }
-            Sign.NOTHING -> Unit
-            else -> {
-                view.step = Step.LIST
-                return
-            }
+            Sign.BUILD -> buildChosen(view)
+            Sign.NOTHING -> leaveList(view)
+            else -> view.step = Step.LIST
         }
+    }
+
+    /** False if nothing is there. */
+    fun pointInList(view: View, listSlot: Int): Boolean {
+        if (view.scroll + listSlot !in builds.indices) return false
+        view.listSlot = listSlot
+        view.point(listSlot)
+        isStale[view.side] = true
+        return true
+    }
+
+    /** By one, -1 or 1; false at the end. */
+    fun scrollList(view: View, by: Int): Boolean {
+        if (view.scroll + by !in 0..builds.size - Holder.SLOTS) return false
+        view.scroll += by
+        isStale[view.side] = true
+        return true
+    }
+
+    fun buildChosen(view: View) {
+        orders.build(builds[view.scroll + view.listSlot], state.factories.indexOf(view.holder), view.side, view.slot)?.let(battle.memories::forget)
+        builds = orders.buildList(view.side)
+        desk.effect(0)
+        leaveList(view)
+    }
+
+    fun leaveList(view: View) {
         view.sign = Sign.CURSOR
         view.point(view.slot)
         backToSlots(view)
