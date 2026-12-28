@@ -1,5 +1,6 @@
 package dev.pelotasplus.historyline.render
 
+import dev.pelotasplus.historyline.data.Point
 import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.rules.BattleState
 import dev.pelotasplus.historyline.rules.Flag
@@ -7,6 +8,7 @@ import dev.pelotasplus.historyline.rules.Holder
 import dev.pelotasplus.historyline.rules.HolderFlag
 import dev.pelotasplus.historyline.rules.has
 import dev.pelotasplus.historyline.rules.sameSide
+import kotlin.math.abs
 
 /** The insides of buildings and transports, and the list of what a factory can build. */
 internal class HolderPainter(private val battle: BattlePainter, private val state: BattleState) {
@@ -92,6 +94,11 @@ internal class HolderPainter(private val battle: BattlePainter, private val stat
         pen.number(state.types[type].price, x + 0x34, 0x6A)
         art.bigUnit(pen, BattleArt.BigUnitAt.HOLDER, left, state.types[type])
     }
+
+    /** The nearest one; null if there is none under it. */
+    fun slotAt(side: Int, at: Point): Int? = (0 until Holder.SLOTS)
+        .filter { at.x - slotX(side, it) in 0 until BattleMap.SIZE && at.y - slotY(it) in 0 until BattleMap.SIZE }
+        .minByOrNull { abs(at.x - slotX(side, it) - BattleMap.SIZE / 2) }
 
     private fun slotX(side: Int, slot: Int) = 160 * side + View.SLOT_X + View.SLOT_WIDTH * slot
     private fun slotY(slot: Int) = View.SLOT_Y - View.SLOT_LIFT * (slot and 1)

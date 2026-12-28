@@ -18,6 +18,11 @@ internal class BattleMap(hexagon: Bytes, private val grounds: List<Picture>, pri
         }
     }
 
+    private val isHex = BooleanArray(SIZE * SIZE).also { all -> this.hexagon.forEach { all[it] = true } }
+
+    /** Whether the hex covers this place of its picture. */
+    fun holds(x: Int, y: Int) = x in 0 until SIZE && y in 0 until SIZE && isHex[y * SIZE + x]
+
     fun ground(page: Framebuffer, number: Int, x: Int, y: Int) {
         val picture = grounds[number]
         for (i in hexagon) page.pixels[(y + i / SIZE) * Framebuffer.WIDTH + x + i % SIZE] = picture.pixels[i]
@@ -37,7 +42,7 @@ internal class BattleMap(hexagon: Bytes, private val grounds: List<Picture>, pri
 
     companion object {
         const val DIRECTIONS = 6
-        private const val SIZE = 24
+        const val SIZE = 24
         private const val PLANE_ROW = 80
     }
 }

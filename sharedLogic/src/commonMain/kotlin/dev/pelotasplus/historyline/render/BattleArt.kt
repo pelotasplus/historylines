@@ -24,6 +24,7 @@ internal class BattleArt(private val files: GameFiles, isWinter: Boolean) {
     val screen: Screen = screen(files.read("game.iff"))
     private val textsOf = mutableMapOf<Translation?, List<ByteArray>>()
     val texts: List<ByteArray> get() = textsOf.getOrPut(files.translation) { files.gameTexts() }
+    val isEnglish get() = files.translation != null
     val font = SmallFont(files.read("lib/newchar6.lib"), files.read("lib/newchar6.dat"))
     val hexes = BattleMap(
         program.at(0x2B77, 0x0092),

@@ -1,5 +1,7 @@
 package dev.pelotasplus.historyline.render
 
+import dev.pelotasplus.historyline.data.Picture
+
 /** 256 colours of three times 8 bits, of which the VGA shows 6. */
 class Palette(private val rgb8: ByteArray) {
     fun vga(brightness: Int): ByteArray = ByteArray(rgb8.size) { (value(it) * brightness shr 10).toByte() }
@@ -19,6 +21,14 @@ class Palette(private val rgb8: ByteArray) {
     internal fun with(colours: IntRange, from: Palette, to: Palette, n: Int, steps: Int) = Palette(rgb8.copyOf().also {
         for (i in 3 * colours.first..3 * colours.last + 2) it[i] = (from.value(i) + (to.value(i) - from.value(i)) * n / steps).toByte()
     })
+
+    /** [picture], made for the colours of [other], in the nearest ones of this. */
+    internal fun matched(picture: Picture, other: Palette): Picture {
+        fun distance(theirs: Int, ours: Int) = (0..2).sumOf { (other.value(3 * theirs + it) - value(3 * ours + it)).let { d -> d * d } }
+        val nearest = ByteArray(256) { theirs -> (0..255).filter { it != picture.key }.minBy { distance(theirs, it) }.toByte() }
+        nearest[picture.key] = picture.key.toByte()
+        return with(picture) { Picture(name, key, x, y, width, height, ByteArray(pixels.size) { nearest[pixels[it].toInt() and 0xFF] }) }
+    }
 
     private fun value(at: Int) = rgb8[at].toInt() and 0xFF
 

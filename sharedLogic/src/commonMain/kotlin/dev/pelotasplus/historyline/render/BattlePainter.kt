@@ -1,5 +1,6 @@
 package dev.pelotasplus.historyline.render
 
+import dev.pelotasplus.historyline.data.Point
 import dev.pelotasplus.historyline.flow.View
 import dev.pelotasplus.historyline.flow.View.Sign
 import dev.pelotasplus.historyline.rules.BattleState
@@ -30,6 +31,18 @@ internal class BattlePainter(val art: BattleArt, val pen: Pen, val state: Battle
     }
 
     private fun hexY(column: Int, row: Int) = View.ROW * row + View.ROW / 2 * (column and 1)
+
+    /** The upper left of its picture. */
+    fun hexPlace(view: View, column: Int, row: Int) = Point(view.left + View.COLUMN * column, hexY(column, row))
+
+    /** The column and row in the window; null beside its hexes. */
+    fun hexAt(view: View, at: Point): Pair<Int, Int>? {
+        for (column in 0 until View.COLUMNS) for (row in 0 until View.ROWS) {
+            val place = hexPlace(view, column, row)
+            if (art.hexes.holds(at.x - place.x, at.y - place.y)) return column to row
+        }
+        return null
+    }
 
     /** [map]: whose. A hidden unit of the other side is not seen there either. */
     fun window(view: View, map: Int = view.side) = forEachHex(view) { cell, x, y -> hex(cell, view.side, x, y, map) }
@@ -83,6 +96,8 @@ internal class BattlePainter(val art: BattleArt, val pen: Pen, val state: Battle
         if (view.mode != View.Mode.DETAILS) page.draw(art.cursors[view.sign.ordinal], view.x, view.y, 0xD0, BOTTOM)
     }
 
+    fun sign(sign: Sign, at: Point) = page.draw(art.cursors[sign.ordinal], at.x, at.y, 0xD0, BOTTOM)
+
     /** [number] of [BattleArt.explosion]. */
     fun explosion(view: View, cell: Int, ground: Int, number: Int) {
         val column = hexes.column(cell) - hexes.column(view.corner)
@@ -97,9 +112,10 @@ internal class BattlePainter(val art: BattleArt, val pen: Pen, val state: Battle
 
     fun emptyLine(side: Int) = pen.fill(0xD7, 160 * side + 5, LINE, 160 * side + 0x94, 0xC4)
 
-    fun line(side: Int, text: Int) {
+    fun line(side: Int, text: Int) = line(side, art.texts[text])
+
+    fun line(side: Int, words: ByteArray) {
         emptyLine(side)
-        val words = art.texts[text]
         pen.write(160 * side + 0x3E - Pen.half(words), LINE + 1, words, lineColour(side))
     }
 
