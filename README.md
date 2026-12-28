@@ -31,7 +31,8 @@ players at one keyboard, and saved, with the animated sequences of the fights, m
 - The 320x200 screen, scaled as large as the window allows
 - The texts in German, as they are in the game, or in English
 
-Apart from the language only what the original has will be in it: its screen, its rules, its controls.
+Apart from the language and a mouse that points and clicks, off until you switch it on, only what the original has will
+be in it: its screen, its rules, its controls.
 
 ## German and English
 
@@ -109,6 +110,24 @@ One side moves while the other attacks. When both have ended their phase, F1 end
 
 The menu also turns the sequences on or off for the next battle. Any key ends a sequence, but not the mouse; a key
 still held from the board ends it at once. The losses are the same.
+
+### Point and click
+
+"Mouse: as in 1992" in the Debug menu switches to "Mouse: point and click", at any time, and the choice is kept. Then the
+game's hand is shown in a battle and gives the orders:
+
+| | |
+|---|---|
+| Click a unit | Marks where it can go or, in the attacking phase, what it can hit |
+| Click a marked hex | Attacks, or shows the way; click it again and the unit goes |
+| Click a building | Enters it. There a click takes a unit out or repairs it, an empty place of a factory opens the list to build |
+| Click twice in the list | Builds that unit |
+| Right click | Gives a choice up, leaves a building; else a ring of signs for overview, information, enter and end of the phase |
+| Hand at the edge | Scrolls the map, at the middle line too |
+| Both phases have ended | A click goes on like F1, a right click takes the end back |
+
+Each click counts in the half where it is made, so two players can share the mouse. The keys work as before; saving, Esc
+and the function keys are theirs alone, and F7 and F8 do nothing.
 
 In a newspaper, holding Space stops the text and Esc goes on to what follows. No key ends a scene.
 
