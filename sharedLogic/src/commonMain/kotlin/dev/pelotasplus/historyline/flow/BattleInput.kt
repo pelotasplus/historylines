@@ -1,5 +1,7 @@
 package dev.pelotasplus.historyline.flow
 
+import dev.pelotasplus.historyline.data.Point
+
 internal interface BattleInput {
     /** Read and cleared by the battle. */
     fun pad(player: Int): Controls.Record
@@ -24,4 +26,18 @@ internal interface BattleInput {
     /** Whether the keyboard was lost since the last call: what was held then has not been let go by the player. */
     fun takeLoss(): Boolean
     fun mouse(player: Int?, speed: Int)
+
+    /** No pad gets the mouse then: it is a hand that clicks. */
+    var isPointing: Boolean
+        get() = false
+        set(_) = Unit
+
+    /** In pixels of the picture; null until the mouse has moved. */
+    val hand: Point? get() = null
+
+    /** Whether the hand has moved since the last call. */
+    fun takeMove(): Boolean = false
+
+    fun takeClick(): Click? = null
+    fun forgetClicks() = Unit
 }

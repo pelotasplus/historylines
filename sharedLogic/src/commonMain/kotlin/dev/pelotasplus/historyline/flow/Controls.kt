@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline.flow
 
 import dev.pelotasplus.historyline.data.Bytes
+import dev.pelotasplus.historyline.data.Point
 import kotlin.math.abs
 
 /** Keyboard and mouse as the original sees them, see INPUT in historyline.chani. */
@@ -96,6 +97,16 @@ internal class Controls(keyTables: Bytes) : BattleInput {
     private var centre = 0 to 0
     private var isPushingTheEdge = false
     private var isLost = false
+    private val clicks = ArrayDeque<Click>()
+    private var hasMoved = false
+
+    override var isPointing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            hasMoved = false
+            clicks.clear()
+        }
 
     /** The BIOS has the keyboard: the game gets letters, but does not see keys go up and down. */
     var isTyping = false
@@ -115,6 +126,7 @@ internal class Controls(keyTables: Bytes) : BattleInput {
         players.forEach { it.fire = false }
         leftButton = false
         rightButton = false
+        clicks.clear()
     }
 
     override fun pad(player: Int) = players[player]
@@ -123,17 +135,18 @@ internal class Controls(keyTables: Bytes) : BattleInput {
     override fun answer(): Boolean? = when {
         key?.typed?.lowercaseChar() == 'y' -> true
         players.any { it.fire } || key?.scan == SPACE -> false
+        clicks.removeFirstOrNull() != null -> false
         else -> null
     }
 
     override fun digit(): Int? = when (val scan = takeKey()) {
         1 -> -1
         in 2..0x0B -> (scan - 1) % 10
-        else -> null
-    }
+        else -> if (clicks.any { it.isRight }) -1 else null
+    }.also { clicks.clear() }
 
     override val hasKey get() = key != null
-    override val isPressed get() = key != null || players.any { it.fire }
+    override val isPressed get() = key != null || players.any { it.fire } || clicks.isNotEmpty()
     override fun takePress(): Boolean = isPressed.also { if (it) clear() }
 
     override fun forgetFire() = players.forEach { it.fire = false }
@@ -147,12 +160,18 @@ internal class Controls(keyTables: Bytes) : BattleInput {
         isPushingTheEdge = false
     }
 
+    override val hand get() = pointer?.let { (x, y) -> Point(x, y) }
+    override fun takeMove() = hasMoved.also { hasMoved = false }
+    override fun takeClick() = clicks.removeFirstOrNull()
+    override fun forgetClicks() = clicks.clear()
+
     fun put(x: Int, y: Int) {
         if (pointer == null) centre = x to y
         pointer = x to y
         isPushingTheEdge = true
-        this.x = x.coerceIn(LEFT, RIGHT)
-        this.y = y.coerceIn(TOP, BOTTOM)
+        hasMoved = true
+        this.x = if (isPointing) x else x.coerceIn(LEFT, RIGHT)
+        this.y = if (isPointing) y else y.coerceIn(TOP, BOTTOM)
     }
 
     fun give(input: Input) {
@@ -169,6 +188,7 @@ internal class Controls(keyTables: Bytes) : BattleInput {
             }
             is Input.Pointer -> put(input.x, input.y)
             is Input.Button -> with(if (input.isRight) right else left) {
+                if (isPointing && input.isDown && !isDown) clicks += Click(hand ?: Point(x, y), input.isRight)
                 isDown = input.isDown
                 wentDown = wentDown || isDown
             }
@@ -195,6 +215,7 @@ internal class Controls(keyTables: Bytes) : BattleInput {
         wentDown.clear()
         pending.clear()
         held = null
+        hasMoved = false
         for (button in listOf(left, right)) {
             button.isDown = false
             button.wentDown = false
@@ -227,7 +248,7 @@ internal class Controls(keyTables: Bytes) : BattleInput {
         for ((player, record) in players.withIndex()) {
             val meanings = meanings[player]
             val now = meanings.filter { it.scan in down || it.scan in wentDown }
-            val isMouse = player == mousePlayer
+            val isMouse = player == mousePlayer && !isPointing
             if (now.any { it.left || it.right || it.up || it.down }) {
                 if (isMouse) isPushingTheEdge = false
                 record.left = now.any { it.left }
