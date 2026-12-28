@@ -9,11 +9,11 @@ import dev.pelotasplus.historyline.rules.Result
 /**
  * hl.exe alone. [clock] gives the counter of the BIOS, 18.2 a second since midnight: a computer builds by chance.
  */
-fun game(files: GameFiles, clock: () -> Int = { 0 }, storage: Storage = MemoryStorage()): Machine =
-    Machine(files) { mainProgram(files, clock, storage) }
+fun game(files: GameFiles, clock: () -> Int = { 0 }, storage: Storage = MemoryStorage(), mouse: MouseStyle = MouseStyle()): Machine =
+    Machine(files) { mainProgram(files, clock, storage, mouse) }
 
 /** True at the end of a campaign. */
-internal suspend fun Scene.mainProgram(files: GameFiles, clock: () -> Int, storage: Storage): Boolean {
+internal suspend fun Scene.mainProgram(files: GameFiles, clock: () -> Int, storage: Storage, mouse: MouseStyle = MouseStyle()): Boolean {
     val painter = MenuPainter(files)
     val films = Films(files)
     val papers = Papers(files, films)
@@ -32,7 +32,7 @@ internal suspend fun Scene.mainProgram(files: GameFiles, clock: () -> Int, stora
         roles = battle.roles
         flip()
         if (chosen is Chosen.Battle) newUnits(files, painter, battle.settings.level)
-        val results = play(files, battle, storage, (chosen as? Chosen.Saved)?.loaded, fights)
+        val results = play(files, battle, storage, (chosen as? Chosen.Saved)?.loaded, fights, mouse)
         val outcome = with(battle) { Outcome(settings.level, round, score, settings.isComputer, results) }
         val after = afterBattle(films, papers, painter.levels, outcome, storage, battle.memories.chance.next())
         if (after.isEnd) return true
@@ -42,8 +42,11 @@ internal suspend fun Scene.mainProgram(files: GameFiles, clock: () -> Int, stora
 }
 
 /** From the first page until the battle is won, lost or given up; then there are no results. */
-internal suspend fun Scene.play(files: GameFiles, battle: Battle, storage: Storage = MemoryStorage(), loaded: Loaded? = null, fights: FightShow = FightShow(files)): List<Result>? {
-    val loop = BattleLoop(this, files, battle, controls, storage, fights)
+internal suspend fun Scene.play(
+    files: GameFiles, battle: Battle, storage: Storage = MemoryStorage(), loaded: Loaded? = null,
+    fights: FightShow = FightShow(files), mouse: MouseStyle = MouseStyle(),
+): List<Result>? {
+    val loop = BattleLoop(this, files, battle, controls, storage, fights, mouse)
     isPointerShown = false
     controls.clear()
     with(loop) {

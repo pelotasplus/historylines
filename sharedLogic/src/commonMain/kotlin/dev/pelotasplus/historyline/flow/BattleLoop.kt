@@ -1,6 +1,7 @@
 package dev.pelotasplus.historyline.flow
 
 import dev.pelotasplus.historyline.data.GameFiles
+import dev.pelotasplus.historyline.data.Point
 import dev.pelotasplus.historyline.flow.View.Mode
 import dev.pelotasplus.historyline.flow.View.Sign
 import dev.pelotasplus.historyline.flow.View.Step
@@ -8,6 +9,7 @@ import dev.pelotasplus.historyline.render.BattleArt
 import dev.pelotasplus.historyline.render.BattlePainter
 import dev.pelotasplus.historyline.render.Framebuffer
 import dev.pelotasplus.historyline.render.Marks
+import dev.pelotasplus.historyline.render.MenuPainter
 import dev.pelotasplus.historyline.render.Palette
 import dev.pelotasplus.historyline.rules.Result
 import dev.pelotasplus.historyline.rules.TypeFlag
@@ -16,23 +18,27 @@ import dev.pelotasplus.historyline.rules.sameSide
 
 /** A battle as the original's main loop plays it, frame by frame, see THE MAIN LOOP in historyline.chani. */
 internal class BattleLoop(
-    scene: Scene,
+    private val scene: Scene,
     private val files: GameFiles,
     private val battle: Battle,
     private val input: BattleInput,
     private val storage: Storage = MemoryStorage(),
     fights: FightShow = FightShow(files),
+    private val mouse: MouseStyle = MouseStyle(),
 ) {
     private val art = BattleArt(files, battle.isWinter)
     private val desk = Desk(scene, art, battle)
     val views = desk.views
     val page = scene.page
+    val marks get() = desk.marks
     private val state = battle.state
     private val painter = desk.painter
     private val pen = desk.pen
     val palette = Palette(files.read("0${battle.settings.palette}.pal"))
+    private val hand by lazy { MenuPainter(files).let { palette.matched(it.pointer, it.palette) } }
     private val map = MapHand(desk)
-    private val holders = HolderHand(desk)
+    val holders = HolderHand(desk)
+    val pointer = PointerHand(desk, map, holders)
     private val turn = TurnShow(desk, input, palette, Films(files), fights)
     val hasMusic get() = desk.hasMusic
     private val pads = List(2) { Pad() }
@@ -44,12 +50,15 @@ internal class BattleLoop(
     /** What lies under the cursors of the overviews. */
     private val under = arrayOfNulls<ByteArray>(2)
     private var key = 0
+    private var click: Click? = null
+    private var hasMoved = false
     var results: List<Result>? = null
         private set
     private var isOver = false
     private var frameTicks = FRAME
     private var hasMouse = true
     private val hasJoystick = BooleanArray(2) { true }
+    private var mouseWay = FIRST_MOUSE_WAY
     private var mouseSpeed = battle.settings.mouseSpeed
     private var sequences = if (battle.settings.hasBattleScenes) Sequences.ALL else Sequences.NONE
 
@@ -75,20 +84,45 @@ internal class BattleLoop(
             painter.emptyLine(view.side)
             if (signs != null) view.set(Mode.ENDED, sign = signs[view.side])
         }
-        input.mouse(battle.settings.mouseSide, FIRST_MOUSE_WAY)
+        setUpMouse()
+    }
+
+    private fun setUpMouse() {
+        input.isPointing = mouse.isPointing
+        scene.isPointerShown = mouse.isPointing
+        scene.hand = if (mouse.isPointing) hand else null
+        if (mouse.isPointing) input.mouse(null, 0) else input.mouse(battle.settings.mouseSide.takeIf { hasMouse }, mouseWay)
+    }
+
+    private fun followStyle() {
+        if (mouse.isPointing == input.isPointing) return
+        for (view in views) if (computers[view.side] == null) {
+            pointer.forget(view)
+            if (view.isChoosing) map.cancel(view, isSilent = true)
+        }
+        setUpMouse()
     }
 
     suspend fun Scene.play() {
+        input.forgetClicks()
         while (!isOver) {
             ticks = 0
             key = 0
+            followStyle()
+            click = input.takeClick()
+            if (click != null) thinksAlone = false
+            hasMoved = input.takeMove()
             for (view in views) half(view)
             desk.step()
             views.forEach(::cursor)
+            views.forEach(pointer::draw)
             flip()
             desk.endFrame()
             untilTicks(frameTicks)
         }
+        input.isPointing = false
+        isPointerShown = false
+        scene.hand = null
     }
 
     private fun cursor(view: View) {
@@ -103,17 +137,20 @@ internal class BattleLoop(
         val pad = if (computer == null) input.pad(battle.playerOf(side)) else Controls.Record().apply { isFireUp = true }
         if (input.takeLoss()) views.filter { computers[it.side] == null }.forEach(::dropSign)
         val buttons = if (computer == null) pads[side].read(pad) else buttons(computer, side)
-        if (!buttons.isDirection && view.mode == Mode.MAP) unitLine(view)
+        val click = if (input.isPointing && computer == null) {
+            pointer.play(view, pad, buttons, input.hand, hasMoved, this@BattleLoop.click?.takeIf { it.at.x / View.HALF == side })
+        } else null
+        if (!buttons.isDirection && view.mode == Mode.MAP && !pointer.isOpen(side)) unitLine(view)
         if (key == ESCAPE && !desk.areKeysBlocked) askForTheEnd() else functionKey()
-        if (view.mode == Mode.MAP) map.play(view, pad, buttons)
+        if (view.mode == Mode.MAP) map.play(view, pad, buttons, scrolls = computer != null || !input.isPointing)
         if (view.mode == Mode.SIGNS) map.signs(view, buttons)
         when (view.mode) {
-            Mode.OVERVIEW -> overview(view, pad, buttons)
-            Mode.DETAILS -> details(view, pad, buttons)
+            Mode.OVERVIEW -> overview(view, pad, buttons, click)
+            Mode.DETAILS -> details(view, pad, buttons.fire || click != null)
             else -> Unit
         }
-        if (view.mode == Mode.HOLDER) holders.play(view, pad, buttons)
-        if (view.mode == Mode.ENDED) ended(view, buttons)
+        if (view.mode == Mode.HOLDER && !pointer.rests(side)) holders.play(view, pad, buttons)
+        if (view.mode == Mode.ENDED) ended(view, buttons.fire || click?.isRight == true, isOn = click?.isRight == false)
         if (view.mode == Mode.OVER) over()
         desk.playEffect(side)
     }
@@ -178,6 +215,9 @@ internal class BattleLoop(
         }
         for (side in 0..1) desk.clearLine(side, 5)
         input.forgetFire()
+        input.forgetClicks()
+        // Else the other side asks again, which fire answers as long as it is held.
+        if (input.isPointing) key = 0
     }
 
     private suspend fun Scene.functionKey() {
@@ -213,14 +253,17 @@ internal class BattleLoop(
                 if (hasJoystick[1]) 0x68 else 0x67
             }
             F7 -> {
+                if (input.isPointing) return
                 hasMouse = !hasMouse
-                input.mouse(battle.settings.mouseSide.takeIf { hasMouse }, FIRST_MOUSE_WAY)
+                mouseWay = FIRST_MOUSE_WAY
+                setUpMouse()
                 if (hasMouse) 0x69 else 0x6A
             }
             F8 -> {
-                if (!hasMouse) return
+                if (!hasMouse || input.isPointing) return
                 mouseSpeed = (mouseSpeed + 1) % MOUSE_WAYS.size
-                input.mouse(battle.settings.mouseSide, MOUSE_WAYS[mouseSpeed])
+                mouseWay = MOUSE_WAYS[mouseSpeed]
+                setUpMouse()
                 0x6B + mouseSpeed
             }
             F9 -> {
@@ -236,7 +279,7 @@ internal class BattleLoop(
 
     // ---- overview and details
 
-    private fun overview(view: View, pad: Controls.Record, buttons: Buttons) {
+    private fun overview(view: View, pad: Controls.Record, buttons: Buttons, click: Click?) {
         val hexes = state.hexes
         val scale = desk.overview.scale
         if (view.step == Step.OPENING) {
@@ -248,14 +291,12 @@ internal class BattleLoop(
             view.step = Step.FREE
         } else {
             page.setHalf(view.left, under[view.side]!!)
-            if (buttons.fire) {
-                view.set(Mode.MAP, Step.FIRE_IS_DOWN)
-                view.goTo(View.Place(view.overviewRow * hexes.width + view.overviewColumn, view.column, view.row), hexes)
-                desk.window(view)
-                pads[view.side].pauses = Pad.BATTLE
-                pad.isFireUp = false
-                return
+            if (buttons.fire) return closeOverview(view, pad, goes = true)
+            if (click != null) {
+                if (!click.isRight) frameAt(view, click.at)
+                return closeOverview(view, pad, goes = !click.isRight)
             }
+            if (hasMoved) input.hand?.takeIf { it.x / View.HALF == view.side && computers[view.side] == null }?.let { frameAt(view, it) }
             if (buttons.up && view.overviewRow > 0) view.overviewRow -= 2
             if (buttons.down && view.overviewRow < View.lastRow(hexes)) view.overviewRow += 2
             if (buttons.left && view.overviewColumn > 0) view.overviewColumn -= 2
@@ -265,7 +306,26 @@ internal class BattleLoop(
         view.y = desk.overview.y + (view.overviewRow shl scale)
     }
 
-    private fun details(view: View, pad: Controls.Record, buttons: Buttons) {
+    /** The window with this place in its middle. */
+    private fun frameAt(view: View, at: Point) {
+        val scale = desk.overview.scale
+        val column = (at.x - desk.overview.x(view.side) shr scale) - View.COLUMNS / 2
+        val row = (at.y - desk.overview.y shr scale) - View.ROWS / 2
+        view.overviewColumn = column.coerceIn(0, View.lastColumn(state.hexes)) and 1.inv()
+        view.overviewRow = row.coerceIn(0, View.lastRow(state.hexes)) and 1.inv()
+    }
+
+    /** [goes]: to the frame; else the window stays where it was. */
+    private fun closeOverview(view: View, pad: Controls.Record, goes: Boolean) {
+        val corner = if (goes) view.overviewRow * state.hexes.width + view.overviewColumn else view.corner
+        view.set(Mode.MAP, Step.FIRE_IS_DOWN)
+        view.goTo(View.Place(corner, view.column, view.row), state.hexes)
+        desk.window(view)
+        pads[view.side].pauses = Pad.BATTLE
+        pad.isFireUp = false
+    }
+
+    private fun details(view: View, pad: Controls.Record, isClosing: Boolean) {
         val side = view.side
         if (view.step == Step.OPENING) {
             val there = state.maps[side].unit(view.cell)
@@ -277,7 +337,7 @@ internal class BattleLoop(
             } else painter.information(view, facts(side))
             desk.effect(0)
         }
-        if (buttons.fire) {
+        if (isClosing) {
             view.set(Mode.MAP, Step.FIRE_IS_DOWN)
             pad.isFireUp = false
             desk.window(view)
@@ -291,9 +351,10 @@ internal class BattleLoop(
 
     // ---- the end of a phase
 
-    private suspend fun Scene.ended(view: View, buttons: Buttons) {
+    /** [isBack] takes the end back, [isOn] goes on once both have ended. */
+    private suspend fun Scene.ended(view: View, isBack: Boolean, isOn: Boolean) {
         val side = view.side
-        if (buttons.fire) {
+        if (isBack) {
             view.set(Mode.MAP)
             desk.tell(side, 0x34)
             frameTicks = FRAME
@@ -302,10 +363,13 @@ internal class BattleLoop(
             if (computers[side] != null) return
             thinksAlone = computers[1 - side]?.isThinking == true
             if (computers[1 - side] != null) frameTicks = 0
-        } else if (key == F1 || computers.none { it == null }) {
+        } else if (key == F1 || isOn || computers.none { it == null }) {
             frameTicks = FRAME
             key = 0
+            isPointerShown = false
             results = with(turn) { play(sequences) }
+            input.forgetClicks()
+            isPointerShown = input.isPointing
             computers.forEach { it?.beginTurn() }
             if (results != null) views.forEach { it.mode = Mode.OVER }
         } else {
@@ -342,6 +406,7 @@ internal class BattleLoop(
         desk.say(0, text)
         desk.clearLine(0, 5)
         desk.blockKeys(4)
+        input.forgetClicks()
         desk.window(left)
         flip()
         key = 0

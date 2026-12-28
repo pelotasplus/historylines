@@ -56,6 +56,9 @@ internal class Scene(val controls: Controls) {
         }
     var isPointerShown = false
 
+    /** Instead of the pointer of the menu. */
+    var hand: Picture? = null
+
     /** 72.8 a second; the program sets it to 0. */
     var ticks = 0
 
@@ -182,7 +185,7 @@ class Machine internal constructor(keyTables: Bytes, private val pointer: Pictur
 
     private fun show() {
         scene.visible.pixels.copyInto(shown.pixels)
-        if (scene.isPointerShown) shown.draw(pointer, scene.controls.x, scene.controls.y)
+        if (scene.isPointerShown) shown.draw(scene.hand ?: pointer, scene.controls.x, scene.controls.y)
         if (scene.isRecoloured) colours = scene.palette.argb(scene.brightness)
         scene.isRecoloured = false
     }
